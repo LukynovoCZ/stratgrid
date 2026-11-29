@@ -1,0 +1,24 @@
+schema_version: '1.0'
+timezone: Europe/Prague
+default_language: cs
+default_geography: CZ
+archive_days: 90
+max_events: 1200
+max_source_items: 60
+stale_after_minutes: 95
+poll_target_minutes: 30
+network:
+  timeout_seconds: 12
+  max_attempts: 3
+  max_backoff_seconds: 12
+  min_host_interval_seconds: 1
+  max_bytes: 6000000
+ai:
+  disabled: true
+  request_limit: 0
+  input_character_limit: 0
+  cost_limit_usd: 0
+map:
+  default_layer: vector
+  tile_url: https://tile.openstreetmap.org/{z}/{x}/{y}.png
+  tile_attribution: OpenStreetMap contributors

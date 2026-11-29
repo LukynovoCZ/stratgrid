@@ -1,0 +1,46 @@
+# Collection and trust methodology
+
+STRATGRID describes documented public information. It makes the provenance of every event and briefing item available. Event counts describe monitored datasets and coverage. An overall national risk result is UNKNOWN in this release.
+
+## Verification
+
+| Status | Evidence rule |
+| --- | --- |
+| OFFICIAL | The competent institution issued the specific statement or notice represented by the record |
+| CORROBORATED | At least two identified independent origins explicitly support the same scoped claim |
+| SINGLE_SOURCE | One publisher supplies the available evidence |
+| UNVERIFIED | Multiple records exist without sufficient independent support for the same claim |
+| DISPUTED | Recorded evidence explicitly disagrees about the same claim |
+| REFUTED | A competent reviewed source explicitly refutes the scoped claim |
+| UNKNOWN | The evidence does not establish a status |
+
+Source trust describes an institution or feed. Verification applies to the particular stated claim. An official source may report an estimate. Its authority applies to what it published. Reports without a known distinct origin contribute no additional independent evidence. Multiple republications of one agency item share one origin group.
+
+Connectors identify reports with stable publisher IDs and canonical source URLs. Updates from a known bulletin or event keep its event key where that identity is available. Reviewed shared claim keys can group independently sourced reporting. String similarity alone provides no evidence of identity or confirmation.
+
+## Severity, relevance, and time
+
+| Severity | Meaning |
+| --- | --- |
+| INFORMATIONAL | Context or public guidance |
+| LOW | Low issuer-defined or model-defined severity |
+| MEDIUM | Moderate severity or a yellow meteorological CAP level |
+| HIGH | Severe or orange issuer/model level |
+| CRITICAL | Extreme or red issuer/model level |
+| UNKNOWN | Insufficient mapped evidence for severity |
+
+The source scale remains in warning or impact metadata. ČHMÚ Moderate (yellow) displays its own *nízký stupeň* alongside the normalized MEDIUM class. CAP scope and certainty stay attached to the original source. GDACS estimates are model information, with the provider's level and its original link. A NÚKIB headline can use the word “critical” without an automatic severity mapping in this platform.
+
+Direct relevance requires Czech coverage or a reviewed link to Czechia. Contextual items may come from other countries. A missing field remains null. A timestamp storing the source publication date differs from occurrence, first observation, and latest observation. The differential audit uses normalized fields and their originating article IDs.
+
+An official warning is active inside the interval from valid_from inclusive to valid_until exclusive. The connector uses onset as the start of the hazard window and falls back to effective time, then issued time, according to the publisher's document. A full newer bulletin can supersede an earlier notice. A failed fetch has no effect on the last known valid notice. The UI uses the latest source availability for empty or stale warning states. [ČHMÚ CAP profile](https://opendata.chmi.cz/meteorology/weather/alerts/metadata/Dokumentace_CAP.pdf)
+
+## Geography
+
+České boundaries come from RÚIAN. ČHMÚ CISORP codes use the verified ČSÚ crosswalk. Known district boundaries take priority when marking affected areas. A shaded district means the notice covers at least one participating area there. Natural-hazard coordinates or estimated locations stay attributed to their feed. Security incident records use public administrative areas and contain no exact incident coordinates. [Geodata](data/geo/README.md)
+
+## Review and statistics
+
+A reviewer can add a short original factual summary and exact official permalink to config/editorial.json. Use a real publication timestamp when one is disclosed. Ignore irrelevant personal, operational, and identifying information from the original article. In the live browser, users can inspect the primary report and its publication metadata.
+
+Briefings are assembled from event and source IDs with deterministic rules. The daily window starts at Prague midnight. The weekly briefing compares rolling seven-day windows. Trend charts count source publication times. Daily coverage entries show the latest recorded enabled and healthy connector counts alongside the applicable methodology version. Compare volumes with coverage and the collection-start timestamp. Historical values can be sparse after initial deployment or during outages. [Static API](docs/API.md)

@@ -1,0 +1,96 @@
+[
+  {
+    "article": {
+      "article_id": "hzs-2026-11-29-brno-venkov",
+      "source_id": "hzs",
+      "url": "https://hzscr.gov.cz/jihomoravsky-kraj/pozar-rodinneho-domu-v-dolnich-kounicich-zamestnal-12-jednotek-hasicu",
+      "title": "HZS informoval o požáru domu na Brněnsku",
+      "published_at": "2026-11-29T06:26:12.562Z",
+      "origin_group": "hzs",
+      "source_language": "cs",
+      "attribution": "HZS Jihomoravského kraje"
+    },
+    "event_key": "hzs-2026-11-29-brno-venkov",
+    "title": "Požár domu na Brněnsku bez zranění",
+    "summary": "HZS Jihomoravského kraje oznámil, že při sobotním požáru domu v okrese Brno-venkov se nikdo nezranil. Příčinu hasiči vyšetřují.",
+    "kind": "institutional",
+    "category": "emergencies",
+    "country": "CZ",
+    "region": "CZ064",
+    "district": "CZ0643",
+    "geographic_precision": "district",
+    "occurred_at": "2026-11-28T18:25:00Z",
+    "relevance": "direct",
+    "authority_confirmed": true,
+    "tags": ["editorial", "fire"]
+  },
+  {
+    "article": {
+      "article_id": "hzs-2026-11-27-zlin-traffic",
+      "source_id": "hzs",
+      "url": "https://hzscr.gov.cz/zlinsky-kraj/prvni-snih-potrapil-ridice-hasici-behem-dvou-rannich-hodin-vyjeli-k-peti-dopravnim-nehodam",
+      "title": "Zpráva HZS o nehodách za sněžení ve Zlínském kraji",
+      "published_at": "2026-11-27T07:27:25.027Z",
+      "origin_group": "hzs",
+      "source_language": "cs",
+      "attribution": "HZS Zlínského kraje"
+    },
+    "event_key": "hzs-2026-11-27-zlin-traffic",
+    "title": "Sníh zkomplikoval dopravu ve Zlínském kraji",
+    "summary": "HZS Zlínského kraje zaznamenal během pátečních dvou ranních hodin pět dopravních nehod. Podle zprávy se obešly bez zranění.",
+    "kind": "institutional",
+    "category": "transport",
+    "country": "CZ",
+    "region": "CZ072",
+    "geographic_precision": "region",
+    "relevance": "direct",
+    "authority_confirmed": true,
+    "tags": ["editorial", "winter-weather"]
+  },
+  {
+    "article": {
+      "article_id": "hzs-2026-11-27-olomouc-traffic",
+      "source_id": "hzs",
+      "url": "https://hzscr.gov.cz/olomoucky-kraj/kvuli-snehu-zasahujeme-u-dopravnich-nehod",
+      "title": "Zpráva HZS o dopravních nehodách v Olomouckém kraji",
+      "published_at": "2026-11-27T07:26:53.087478Z",
+      "origin_group": "hzs",
+      "source_language": "cs",
+      "attribution": "HZS Olomouckého kraje"
+    },
+    "event_key": "hzs-2026-11-27-olomouc-traffic",
+    "title": "Hasiči v Olomouckém kraji hlásili nehody za sněžení",
+    "summary": "HZS Olomouckého kraje v pátek ráno evidoval 16 vážnějších dopravních nehod od předchozího odpoledne. Část případů se týkala Přerovska a Hranicka.",
+    "kind": "institutional",
+    "category": "transport",
+    "country": "CZ",
+    "region": "CZ071",
+    "geographic_precision": "region",
+    "relevance": "direct",
+    "authority_confirmed": true,
+    "tags": ["editorial", "winter-weather"]
+  },
+  {
+    "article": {
+      "article_id": "hzs-2026-11-27-advent",
+      "source_id": "hzs",
+      "url": "https://hzscr.gov.cz/zlinsky-kraj/opet-po-roce-aneb-pohodovy-advent-a-bezpecny-silvestr-vite-na-co-si-dat-pozor",
+      "title": "Preventivní doporučení HZS na advent",
+      "published_at": "2026-11-27T11:12:00.349951Z",
+      "origin_group": "hzs",
+      "source_language": "cs",
+      "attribution": "HZS Zlínského kraje"
+    },
+    "event_key": "hzs-2026-11-27-advent",
+    "title": "HZS zveřejnil zásady bezpečného adventu",
+    "summary": "HZS Zlínského kraje připomněl pravidla požární prevence při používání svíček a elektrických dekorací a při vaření v domácnosti.",
+    "kind": "institutional",
+    "category": "preparedness",
+    "country": "CZ",
+    "geographic_precision": "country",
+    "severity": "INFORMATIONAL",
+    "relevance": "direct",
+    "authority_confirmed": true,
+    "tags": ["editorial", "guidance"]
+  }
+]

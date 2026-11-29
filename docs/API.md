@@ -1,0 +1,31 @@
+# STRATGRID static API v1
+
+GitHub Pages serves static JSON snapshots. Every path is relative to the site root, including a GitHub project subpath. Upload the complete build to serve the app and its data under the same origin. The browser uses the consolidated dashboard file for release consistency. Static files support HTTP caching according to the host. Dynamic queries, authentication, pagination, and on-demand updates belong to a future service.
+
+| Resource | Shape and meaning |
+| --- | --- |
+| api/v1/events.json | Array of normalized event records, most recent publication first |
+| api/v1/alerts.json | Array of official warning records, with issuer, publication and validity metadata |
+| api/v1/sources.json | Array of registered source descriptors and latest collection health |
+| api/v1/statistics.json | Counts and prior comparisons for 24 h, 7, 30 and 90 days, daily buckets and source coverage history |
+| api/v1/briefing.json | Deterministic daily and weekly documents with section event and article IDs |
+| api/v1/regions.json | Czech NUTS3 catalogue with LAU district IDs |
+| api/v1/status.json | Snapshot time, last successful load, last attempt, freshness target, and collection metrics |
+| api/v1/articles.json | Unique source citations referenced by event records |
+| api/v1/categories.json | Stable category IDs, localized names and classification metadata |
+| api/v1/configuration.json | Safe public defaults and baseline map configuration |
+| api/v1/dashboard.json | Consolidated v1 object consumed by the frontend |
+| rss.xml | Latest recorded events with stable GUIDs and links to original publications |
+| alerts.xml | Warnings active when the snapshot was generated |
+
+The schema version is 1.0. Entity timestamps are ISO 8601 UTC. Null indicates an unknown value. Point geometry is GeoJSON WGS84 in longitude/latitude order. Czech warning boundaries reference stable region and district identifiers. Keys preserve their identity over routine refreshes. An event carries provenance, verification, independence, relevance, status, severity, and revision fields. A briefing's citations resolve to articles from its referenced events.
+
+Events and warnings may outlive their presence in a source feed. Check validity and coverage before interpreting zero active alerts. The publisher's regular target is 30 minutes and the scheduler can delay a run. Use status.generated_at for snapshot generation and last_successful_update for the actual last successful ingestion. Connector-level state is more specific. Duration comparisons overlap only where recorded data is available. [Methodology](../METHODOLOGY.md)
+
+Machine-readable schemas can be obtained from Pydantic model_json_schema, for example:
+
+~~~sh
+python -c 'import json; from backend.validators.models import Snapshot; print(json.dumps(Snapshot.model_json_schema(), indent=2))'
+~~~
+
+Matching TypeScript interfaces live in [frontend/src/types/data.ts](../frontend/src/types/data.ts). Attribution and license rules follow the original providers. Retain citations and attribution when reusing data. Leave rights-sensitive artifacts with their publishers. [Source registry](../SOURCES.md)

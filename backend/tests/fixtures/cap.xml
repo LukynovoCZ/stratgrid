@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+  <identifier>stratgrid-fixture</identifier><sender>chmi@chmi.cz</sender>
+  <sent>2026-11-29T10:00:00+01:00</sent><status>Actual</status><msgType>Alert</msgType><scope>Public</scope>
+  <info>
+    <language>cs</language><event>Testovací výstraha před sněhem</event><severity>Moderate</severity><responseType>Prepare</responseType>
+    <eventCode><valueName>SIVS</valueName><value>VI.1</value></eventCode>
+    <onset>2026-11-29T12:00:00+01:00</onset><expires>2026-11-30T11:00:00+01:00</expires>
+    <area><areaDesc>Středočeský kraj</areaDesc><geocode><valueName>CISORP</valueName><value>2115</value></geocode></area>
+  </info>
+  <info><language>cs</language><event>Žádná výstraha před větrem</event><severity>Minor</severity><responseType>None</responseType></info>
+  <info><language>en-GB</language><event>Snow warning translation</event><severity>Moderate</severity></info>
+</alert>

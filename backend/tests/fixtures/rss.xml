@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Portál NÚKIB</title><link>https://portal.nukib.gov.cz/</link>
+<item><guid isPermaLink="false">example-fixture</guid><title><![CDATA[<b>Testovací aktualita</b><script>hidden payload</script>]]></title>
+<link>https://portal.nukib.gov.cz/fixture?utm_source=generic</link><pubDate>Sun, 29 Nov 2026 09:00:00 GMT</pubDate>
+<description><![CDATA[Unused input text.]]></description></item>
+<item><title>Unsupported origin</title><link>https://invalid.example/</link></item></channel></rss>

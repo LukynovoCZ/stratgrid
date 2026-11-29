@@ -1,0 +1,7 @@
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:cap="urn:oasis:names:tc:emergency:cap:1.2">
+  <entry><cap:identifier>fixture-sk-1</cap:identifier><cap:scope>Public</cap:scope><cap:status>Actual</cap:status>
+    <cap:sent>2026-11-29T09:00:00Z</cap:sent><cap:onset>2026-11-29T10:00:00Z</cap:onset><cap:expires>2026-11-30T08:00:00Z</cap:expires>
+    <cap:severity>Moderate</cap:severity><cap:areaDesc>Example Area A</cap:areaDesc><cap:event>Snow warning fixture</cap:event></entry>
+  <entry><cap:identifier>fixture-sk-1</cap:identifier><cap:scope>Public</cap:scope><cap:status>Actual</cap:status>
+    <cap:areaDesc>Example Area B</cap:areaDesc></entry>
+</feed>

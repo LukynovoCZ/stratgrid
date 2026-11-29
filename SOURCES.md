@@ -1,0 +1,21 @@
+# Source registry
+
+The canonical registry is [config/sources.yaml](config/sources.yaml). It includes institution, publisher type, HTTPS endpoint where confirmed, intended collection method, languages, coverage, polling target, terms, rights, connector status, and verification date. Runtime availability and error timestamps appear in the static sources endpoint.
+
+| Enabled connector | Data | Constraints |
+| --- | --- | --- |
+| ČHMÚ | Public CAP bulletins from the dated open directory | CC BY 4.0 attribution and verified CAP area codes |
+| Portál NÚKIB | Official publication RSS | Links and short original summaries. Advisory details stay with issuer. |
+| GDACS | Worldwide disaster RSS | Attribute Global Disaster Awareness and Coordination System, GDACS. Preserve estimate status. |
+| SHMÚ via MeteoAlarm | Slovak public Atom/CAP | CC BY 4.0 attribution to SHMÚ and the retransmission service |
+
+- Czech public CAP and its profile. [CAP directory](https://opendata.chmi.cz/meteorology/weather/alerts/cap/), [ČHMÚ data and licence](https://www.chmi.cz/o-chmu/produkty-a-sluzby/data-a-vyhodnoceni)
+- The Portál NÚKIB advertises its RSS in an official item. [NÚKIB RSS announcement](https://nukib.gov.cz/cs/infoservis/aktuality/2396-nukib-zjednodusil-hlaseni-regulovanych-sluzeb-nove-staci-jeden-formular/)
+- GDACS documents the feed and separate provider conditions. [GDACS feed reference](https://www.gdacs.org/feed_reference.aspx), [GDACS terms](https://www.gdacs.org/About/termofuse.aspx)
+- Meteorological services' MeteoAlarm feeds are published per country. [MeteoAlarm feed catalogue](https://feeds.meteoalarm.org/)
+
+The registry includes reviewed Czech HZS links and named official and media candidates. The verified ČT24 and iROZHLAS feeds stay link-only pending downstream permission. Public HZS and Police reporting can be linked and summarized through reviewed entries. MZV currently lists no feeds in its main RSS index. e-Sbírka requires registration for REST. [ČT RSS](https://www.ceskatelevize.cz/vse-o-ct/ct-online/rss/), [iROZHLAS terms](https://www.irozhlas.cz/podminky-pouziti), [MZV RSS](https://mzv.gov.cz/jnp/cz/rss.html), [e-Sbírka REST](https://e-sbirka.gov.cz/restful-api)
+
+Additional viable sources are USGS natural-hazard measurements, ČHMÚ hourly air-quality observations, and public ŘSD/NDIC SRTI transport data. Their endpoint checks are recorded. USGS collection awaits a policy for overlap with GDACS. Measurements and travel guidance have distinct meanings from active warnings. [USGS GeoJSON](https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php), [ČHMÚ air-quality directory](https://opendata.chmi.cz/air_quality/now/data/), [SRTI catalogue](https://data.gov.cz/datov%C3%A1-sada?iri=https://data.gov.cz/zdroj/datov%C3%A9-sady/65993390/1087749998)
+
+Before enabling another connector, confirm the endpoint from provider documentation, check the current terms, test a bounded response with a stable user agent, add a local parser fixture, and review factual and personal-data handling. Automated collection respects robots.txt, per-host pacing, timeouts, bounded retries, and response size. Weekly audits classify response codes, with unclear failures left for review.

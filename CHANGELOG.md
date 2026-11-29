@@ -1,0 +1,8 @@
+# Changelog
+
+## 0.1.0 — 2026-11-29
+
+- Added STRATGRID public dashboard, original brand, Czech and English UI, themes, and local preferences.
+- Added the regional map, official warnings, source citations, evidence history, archive, trends, briefings, SZS, and RSS.
+- Added CAP/Atom/RSS connectors, verified geographic catalogs, bounded HTTP collection, and validated static API files.
+- Added source health and availability audits, QA fixtures, browser checks, and GitHub Pages automation.

@@ -1,0 +1,47 @@
+import { useUi } from './context'
+import { Modal } from './Dialog'
+import { CategoryIcon, EventTime, eventKind, SeverityBadge, SourceLink, VerificationBadge } from './Ui'
+import { countryName } from '../services/data'
+import type { Dataset, EventRecord } from '../types/data'
+
+export function EventDetail({ event, data, onClose }: { event: EventRecord; data: Dataset; onClose: () => void }) {
+  const { locale, t, text } = useUi()
+  const category = data.categories.find(category => category.id === event.category)
+  const area = data.regions.find(region => region.id === event.region)
+  const district = data.regions.flatMap(region => region.districts).find(district => district.id === event.district)
+  const alert = data.alerts.find(alert => alert.event_id === event.event_id)
+  const place = [countryName(event.country, locale), area?.name, district?.name].filter(Boolean).join(' · ')
+  const accuracy = {
+    country: text('Stát', 'Country'), region: t('region'), district: t('district'),
+    municipality: text('Obec', 'Municipality'), estimate: text('Odhad zdroje', 'Source estimate'), unknown: t('unknown'),
+  }
+  return <Modal title={t('detail')} onClose={onClose} wide>
+    <div className="detail-title">
+      <CategoryIcon category={category} size={22} />
+      <div><p>{eventKind(event, t)} · {category?.name[locale]}</p><h3>{event.title}</h3></div>
+    </div>
+    <div className="detail-tags"><VerificationBadge value={event.verification_status} /><SeverityBadge severity={event.severity} /></div>
+    <p>{event.summary}</p>
+    <dl className="detail-grid">
+      <div><dt>{t('published')}</dt><dd><EventTime value={event.published_at} /></dd></div>
+      <div><dt>{t('occurred')}</dt><dd><EventTime value={event.occurred_at} /></dd></div>
+      <div><dt>{t('uncertainty')}</dt><dd>{accuracy[event.geographic_precision]}</dd></div>
+      <div><dt>{t('country')} / {t('region')}</dt><dd>{place || t('unknown')}</dd></div>
+      {alert && <>
+        <div><dt>{t('validFrom')}</dt><dd><EventTime value={alert.warning.valid_from} /></dd></div>
+        <div><dt>{t('validUntil')}</dt><dd><EventTime value={alert.warning.valid_until} /></dd></div>
+        {alert.warning.area_names.length > 0 && <div className="detail-span"><dt>{t('warningAreas')}</dt><dd>{alert.warning.area_names.join(' · ')}</dd></div>}
+      </>}
+    </dl>
+    <h3>{t('evidence')}</h3>
+    <p>{event.verification_reason}</p>
+    <p className="muted">{text('Nezávislé původy', 'Independent origins')}: {event.independent_source_count}</p>
+    <ul className="citation-list">{event.sources.map(article => <li key={article.article_id}>
+      <SourceLink href={article.url}>{data.sources.find(source => source.id === article.source_id)?.short_name ?? t('original')} · {article.title}</SourceLink>
+      {article.attribution && <span>{article.attribution}</span>}
+    </li>)}</ul>
+    {event.revision_history.length > 0 && <details><summary>{t('history')}</summary>
+      <ul>{event.revision_history.toReversed().map(revision => <li key={revision.at}><EventTime value={revision.at} /> · {revision.fields.join(', ')}</li>)}</ul>
+    </details>}
+  </Modal>
+}

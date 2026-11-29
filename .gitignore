@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+.env
+.env.*
+!.env.example
+.DS_Store
+playwright-report/
+test-results/
+.coverage
+data/.work/
+frontend/public/.staging/

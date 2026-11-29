@@ -1,0 +1,119 @@
+name: Collect data, refresh briefings and publish
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '12,42 * * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Fetch all enabled sources immediately
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stratgrid-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: Find the last successfully deployed state
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous_run=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/publish.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].id // empty')
+          if [ -n "$previous_run" ]; then
+            gh api "repos/${GITHUB_REPOSITORY}/actions/runs/$previous_run/artifacts?name=stratgrid-state" \
+              --jq '.artifacts[] | select(.expired == false) | "run_id='"$previous_run"'"' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Restore state from the last successful deployment
+        if: steps.previous.outputs.run_id != ''
+        uses: actions/download-artifact@v5
+        with:
+          name: stratgrid-state
+          path: data/.work
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.previous.outputs.run_id }}
+      - run: python -m pip install --upgrade "pip>=26.2,<27"
+      - run: python -m pip install -r requirements.lock
+      - run: python -m pytest backend/tests -q
+      - name: Collect, validate, and generate RSS and daily and weekly briefings
+        env:
+          STRATGRID_PUBLIC_URL: ${{ steps.pages.outputs.base_url }}
+          STRATGRID_USER_AGENT: STRATGRID/0.1 (+${{ github.server_url }}/${{ github.repository }})
+          FORCE: ${{ inputs.force }}
+        run: |
+          args=()
+          if [[ "$FORCE" == true ]]; then args+=(--force); fi
+          python -m backend collect "${args[@]}"
+          python -m backend validate
+      - run: npm ci
+      - run: npm run build
+      - run: python -m backend validate --output dist
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stratgrid-state
+          path: data/.work/state.json
+          retention-days: 7
+          include-hidden-files: true
+          if-no-files-found: error
+      - id: generation
+        run: |
+          timestamp=$(python -c 'import json; print(json.load(open("dist/api/v1/status.json"))["generated_at"])')
+          printf 'timestamp=%s\n' "$timestamp" >> "$GITHUB_OUTPUT"
+    outputs:
+      generated_at: ${{ steps.generation.outputs.timestamp }}
+
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Verify the public data and page
+        env:
+          PAGES_URL: ${{ steps.deployment.outputs.page_url }}
+          GENERATED_AT: ${{ needs.build.outputs.generated_at }}
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-all-errors "${PAGES_URL%/}/" | grep -F 'STRATGRID'
+          for attempt in 1 2 3 4 5; do
+            published=$(curl --fail --silent --show-error "${PAGES_URL%/}/api/v1/status.json?run=${GITHUB_RUN_ID}-$attempt" \
+              | python -c 'import json,sys; print(json.load(sys.stdin)["generated_at"])') || published=
+            if [[ "$published" == "$GENERATED_AT" ]]; then exit 0; fi
+            sleep $((5 * attempt))
+          done
+          exit 1

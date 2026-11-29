@@ -1,0 +1,329 @@
+sources:
+  - id: chmi-cap
+    name: Český hydrometeorologický ústav – otevřená data
+    short_name: ČHMÚ
+    type: primary
+    homepage: https://opendata.chmi.cz/
+    endpoint: https://opendata.chmi.cz/meteorology/weather/alerts/cap/
+    method: cap-directory
+    languages: [cs, en]
+    coverage: [CZ]
+    update_target_minutes: 30
+    terms_url: https://www.chmi.cz/o-chmu/produkty-a-sluzby/data-a-vyhodnoceni
+    usage: Publish attributed notice metadata and an original summary. Area codes are aggregated.
+    license: CC BY 4.0
+    connector: enabled
+    source_trust: authoritative
+    origin_group: chmi
+    default_category: weather-warnings
+    country: CZ
+    allowed_hosts: [opendata.chmi.cz]
+    endpoint_checked_at: 2026-11-29T18:25:00Z
+  - id: nukib
+    name: Národní úřad pro kybernetickou a informační bezpečnost
+    short_name: NÚKIB
+    type: primary
+    homepage: https://nukib.gov.cz/
+    endpoint: https://portal.nukib.gov.cz/rss.xml
+    method: rss
+    languages: [cs]
+    coverage: [CZ]
+    update_target_minutes: 30
+    terms_url: https://nukib.gov.cz/cs/infoservis/aktuality/2396-nukib-zjednodusil-hlaseni-regulovanych-sluzeb-nove-staci-jeden-formular/
+    usage: Link metadata and original summaries only. Technical details and feed descriptions stay upstream.
+    connector: enabled
+    source_trust: authoritative
+    origin_group: nukib
+    default_category: cyber-security
+    country: CZ
+    allowed_hosts: [portal.nukib.gov.cz]
+    endpoint_checked_at: 2026-11-29T18:25:00Z
+  - id: gdacs
+    name: Global Disaster Awareness and Coordination System
+    short_name: GDACS
+    type: aggregator
+    homepage: https://www.gdacs.org/
+    endpoint: https://www.gdacs.org/xml/rss.xml
+    method: gdacs-rss
+    languages: [en]
+    coverage: [WORLD]
+    update_target_minutes: 30
+    terms_url: https://www.gdacs.org/About/termofuse.aspx
+    usage: Attribute GDACS for event metadata. Treat estimated humanitarian impacts as model outputs.
+    license: Feed declares public domain. Provider terms and third-party credit apply.
+    connector: enabled
+    source_trust: attributed
+    default_category: natural-hazards
+    allowed_hosts: [www.gdacs.org]
+    endpoint_checked_at: 2026-11-29T18:25:00Z
+  - id: meteoalarm-sk
+    name: Slovenský hydrometeorologický ústav / MeteoAlarm
+    short_name: SHMÚ
+    type: primary
+    homepage: https://www.shmu.sk/
+    endpoint: https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-slovakia
+    method: meteoalarm-atom
+    languages: [sk, en]
+    coverage: [SK, EU]
+    update_target_minutes: 30
+    terms_url: https://feeds.meteoalarm.org/
+    usage: Attribute the issuing meteorological service and the MeteoAlarm distribution channel.
+    license: CC BY 4.0
+    connector: enabled
+    source_trust: authoritative
+    origin_group: shmu
+    default_category: weather-warnings
+    country: SK
+    allowed_hosts: [feeds.meteoalarm.org]
+    endpoint_checked_at: 2026-11-29T18:28:00Z
+  - id: chmi
+    name: Český hydrometeorologický ústav
+    short_name: ČHMÚ – výstrahy
+    type: primary
+    homepage: https://www.chmi.cz/
+    method: manual
+    languages: [cs]
+    coverage: [CZ]
+    terms_url: https://www.chmi.cz/o-chmu/produkty-a-sluzby/data-a-vyhodnoceni
+    usage: Official landing page for current warnings.
+    connector: link_only
+    source_trust: authoritative
+    origin_group: chmi
+  - id: hzs
+    name: Hasičský záchranný sbor České republiky
+    short_name: HZS ČR
+    type: primary
+    homepage: https://hzscr.gov.cz/
+    method: manual
+    languages: [cs]
+    coverage: [CZ]
+    usage: Official news and population protection information. Public links.
+    connector: link_only
+    source_trust: authoritative
+    origin_group: hzs
+    country: CZ
+  - id: police
+    name: Policie České republiky
+    short_name: Policie ČR
+    type: primary
+    homepage: https://policie.gov.cz/
+    method: manual
+    languages: [cs]
+    coverage: [CZ]
+    usage: Public links to institutional reporting with area aggregation and no personal data.
+    connector: link_only
+    source_trust: authoritative
+    origin_group: police
+    country: CZ
+  - id: mv
+    name: Ministerstvo vnitra České republiky
+    short_name: Ministerstvo vnitra
+    type: primary
+    homepage: https://mv.gov.cz/
+    method: manual
+    languages: [cs]
+    coverage: [CZ]
+    usage: Original descriptions and links to institutional public resources.
+    connector: link_only
+    source_trust: authoritative
+    origin_group: mv
+    country: CZ
+  - id: mzv
+    name: Ministerstvo zahraničních věcí České republiky
+    short_name: MZV ČR
+    type: primary
+    homepage: https://mzv.gov.cz/
+    method: manual
+    languages: [cs, en]
+    coverage: [CZ, WORLD]
+    usage: Refer travellers to the official advice page. Main RSS catalogue reports no active feeds.
+    connector: link_only
+    source_trust: authoritative
+    origin_group: mzv
+  - id: mocr
+    name: Ministerstvo obrany České republiky
+    short_name: Ministerstvo obrany
+    type: primary
+    homepage: https://mocr.army.cz/
+    method: manual
+    languages: [cs]
+    coverage: [CZ]
+    usage: Public institutional links.
+    connector: link_only
+    source_trust: authoritative
+    origin_group: mocr
+  - id: bis
+    name: Bezpečnostní informační služba
+    short_name: BIS
+    type: primary
+    homepage: https://www.bis.cz/
+    method: manual
+    languages: [cs, en]
+    coverage: [CZ]
+    usage: Public reports and institutional links.
+    connector: link_only
+    source_trust: authoritative
+    origin_group: bis
+  - id: esbirka
+    name: e-Sbírka
+    short_name: e-Sbírka
+    type: primary
+    homepage: https://www.e-sbirka.cz/
+    endpoint: https://api.e-sbirka.gov.cz/
+    method: manual
+    languages: [cs]
+    coverage: [CZ]
+    terms_url: https://e-sbirka.gov.cz/restful-api
+    usage: Link directly to public laws. REST use requires registration and is deferred.
+    connector: candidate
+    source_trust: authoritative
+    origin_group: esbirka
+  - id: ct24
+    name: Česká televize – ČT24
+    short_name: ČT24
+    type: secondary
+    homepage: https://ct24.ceskatelevize.cz/
+    endpoint: https://ct24.ceskatelevize.cz/rss
+    method: rss
+    languages: [cs]
+    coverage: [CZ, WORLD]
+    terms_url: https://www.ceskatelevize.cz/vse-o-ct/ct-online/rss/
+    usage: Link only pending review of publisher permissions for automated republication.
+    connector: link_only
+    source_trust: attributed
+    endpoint_checked_at: 2026-11-29T18:28:00Z
+  - id: irozhlas
+    name: Český rozhlas – iROZHLAS
+    short_name: iROZHLAS
+    type: secondary
+    homepage: https://www.irozhlas.cz/
+    endpoint: https://www.irozhlas.cz/rss/irozhlas/section/zpravy-domov
+    method: rss
+    languages: [cs]
+    coverage: [CZ]
+    terms_url: https://www.irozhlas.cz/podminky-pouziti
+    usage: Link only. The publisher requests contact before reuse of its material.
+    connector: link_only
+    source_trust: attributed
+    endpoint_checked_at: 2026-11-29T18:28:00Z
+  - id: nato
+    name: North Atlantic Treaty Organization
+    short_name: NATO
+    type: primary
+    homepage: https://www.nato.int/
+    method: manual
+    languages: [en]
+    coverage: [EU, WORLD]
+    usage: Public institutional links.
+    connector: link_only
+    source_trust: authoritative
+    origin_group: nato
+  - id: enisa
+    name: European Union Agency for Cybersecurity
+    short_name: ENISA
+    type: primary
+    homepage: https://www.enisa.europa.eu/
+    method: manual
+    languages: [en]
+    coverage: [EU]
+    terms_url: https://www.enisa.europa.eu/about-enisa/legal-notice
+    usage: Link to public guidance and agency news.
+    connector: link_only
+    source_trust: authoritative
+    origin_group: enisa
+  - id: europol
+    name: Europol
+    short_name: Europol
+    type: primary
+    homepage: https://www.europol.europa.eu/
+    method: manual
+    languages: [en]
+    coverage: [EU]
+    usage: Public agency news links.
+    connector: link_only
+    source_trust: authoritative
+    origin_group: europol
+  - id: gdelt
+    name: The GDELT Project
+    short_name: GDELT
+    type: aggregator
+    homepage: https://www.gdeltproject.org/
+    method: manual
+    languages: [multiple]
+    coverage: [WORLD]
+    usage: Assess origin chains and downstream article rights before integrating data.
+    connector: candidate
+    source_trust: unassessed
+  - id: acled
+    name: Armed Conflict Location & Event Data
+    short_name: ACLED
+    type: aggregator
+    homepage: https://acleddata.com/
+    method: manual
+    languages: [en]
+    coverage: [WORLD]
+    usage: Review current terms, credentials and allowed aggregates before integration.
+    connector: candidate
+    source_trust: attributed
+  - id: firms
+    name: NASA Fire Information for Resource Management System
+    short_name: NASA FIRMS
+    type: measurement
+    homepage: https://firms.modaps.eosdis.nasa.gov/
+    method: manual
+    languages: [en]
+    coverage: [WORLD]
+    usage: Satellite detections need contextual interpretation and product attribution.
+    connector: candidate
+    source_trust: authoritative
+    origin_group: nasa
+  - id: usgs
+    name: United States Geological Survey
+    short_name: USGS
+    type: measurement
+    homepage: https://earthquake.usgs.gov/
+    endpoint: https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_week.geojson
+    method: usgs-geojson
+    languages: [en]
+    coverage: [WORLD]
+    terms_url: https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits
+    usage: Public-domain USGS measurements. Review overlap with GDACS before enabling.
+    license: USGS public domain for USGS-authored data
+    connector: candidate
+    source_trust: authoritative
+    origin_group: usgs
+    default_category: natural-hazards
+    allowed_hosts: [earthquake.usgs.gov]
+    endpoint_checked_at: 2026-11-29T18:26:00Z
+  - id: chmi-air
+    name: ČHMÚ – hodinová kvalita ovzduší
+    short_name: ČHMÚ – ovzduší
+    type: measurement
+    homepage: https://opendata.chmi.cz/air_quality/
+    endpoint: https://opendata.chmi.cz/air_quality/now/data/airquality_1h_avg_CZ.csv
+    method: manual
+    languages: [cs]
+    coverage: [CZ]
+    terms_url: https://www.chmi.cz/o-chmu/produkty-a-sluzby/data-a-vyhodnoceni
+    usage: Treat observed concentrations as measurements. Review station metadata prior to ingest.
+    license: CC BY 4.0
+    connector: candidate
+    source_trust: authoritative
+    origin_group: chmi
+    endpoint_checked_at: 2026-11-29T18:28:00Z
+  - id: srti
+    name: ŘSD / NDIC – Safety Related Traffic Information
+    short_name: ŘSD / NDIC
+    type: primary
+    homepage: https://lod.tamtamresearch.com/docs/guide/quickstart.html
+    endpoint: https://lod.tamtamresearch.com/srti/snapshot/
+    method: manual
+    languages: [cs]
+    coverage: [CZ]
+    terms_url: https://data.gov.cz/datov%C3%A1-sada?iri=https://data.gov.cz/zdroj/datov%C3%A9-sady/65993390/1087749998
+    usage: Use region or district aggregation when the adapter is implemented.
+    license: CC BY 4.0
+    connector: candidate
+    source_trust: authoritative
+    origin_group: ndic
+    endpoint_checked_at: 2026-11-29T18:28:00Z

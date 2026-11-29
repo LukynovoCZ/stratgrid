@@ -1,0 +1,312 @@
+import L, { type LatLngBoundsExpression, type LatLngTuple, type LayerGroup, type Map as LeafletMap } from 'leaflet'
+import type { Feature, FeatureCollection, Geometry, Point } from 'geojson'
+import { ArrowUpRight, Crosshair, Layers, Map as MapIcon, Minus, Plus } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useUi } from '../../components/context'
+import { Empty, PanelHeading, ScopeSelect } from '../../components/Ui'
+import { routeLink } from '../../hooks/useRoute'
+import { asset, currentAlert, scopeIncludes } from '../../services/data'
+import type { AlertRecord, EventRecord, PublicConfiguration, Scope } from '../../types/data'
+import 'leaflet/dist/leaflet.css'
+
+interface FeatureProperties {
+  id?: string
+  code?: string | null
+  name: string
+  country?: string
+  region?: string
+  rank?: number
+  capital?: boolean
+  label?: [number, number]
+}
+
+type MapData = FeatureCollection<Geometry, FeatureProperties>
+type LayerName = 'countries' | 'czech-country' | 'czech-regions' | 'czech-districts' | 'places' | 'rivers'
+type LayersData = Record<LayerName, MapData>
+const sources: LayerName[] = ['countries', 'czech-country', 'czech-regions', 'czech-districts', 'places', 'rivers']
+let geometryRequest: Promise<LayersData> | undefined
+
+function getGeometry() {
+  geometryRequest ??= Promise.all(sources.map(async layer => {
+    const response = await fetch(asset('maps/' + layer + '.geojson'))
+    if (!response.ok) throw new Error('Map layer unavailable')
+    return [layer, await response.json()] as const
+  })).then(entries => Object.fromEntries(entries) as LayersData).catch(error => {
+    geometryRequest = undefined
+    throw error
+  })
+  return geometryRequest
+}
+
+const extents: Record<Scope, LatLngBoundsExpression> = {
+  CZ: [[48.51, 12.03], [51.07, 18.90]], SK: [[47.72, 16.82], [49.64, 22.58]],
+  EU: [[34.0, -13], [68.4, 42]], WORLD: [[-54, -166], [80, 166]],
+}
+
+const mapColors = {
+  dark: { foreign: '#121F2D', border: '#2B4051', czech: '#182D3D', region: '#416174', district: '#314B60', outline: '#6393AA', river: '#31566A' },
+  light: { foreign: '#DEE6E9', border: '#A5B7BF', czech: '#D6E9ED', region: '#789EAA', district: '#ACCAD0', outline: '#448092', river: '#82BAC9' },
+}
+
+function htmlLabel(value: string, className: string) {
+  const element = document.createElement('span')
+  element.textContent = value
+  element.className = className
+  element.setAttribute('aria-hidden', 'true')
+  return element
+}
+
+function addLabel(group: LayerGroup, coordinates: [number, number], text: string, className: string) {
+  L.marker([coordinates[1], coordinates[0]], {
+    icon: L.divIcon({ className: 'base-map-label', html: htmlLabel(text, className), iconAnchor: [0, 0], iconSize: [0, 0] }),
+    pane: 'geography-labels', interactive: false, keyboard: false, zIndexOffset: -10,
+  }).addTo(group)
+}
+
+interface MapPin {
+  event: EventRecord
+  coordinates: LatLngTuple
+  alert: boolean
+}
+
+function labelIndex(features: Feature<Geometry, FeatureProperties>[]) {
+  return new Map(features.filter(feature => feature.properties.label).map(({ properties }) => [
+    properties.id ?? properties.code, [properties.label![1], properties.label![0]] as LatLngTuple,
+  ]))
+}
+
+function pinData(geometry: LayersData, events: EventRecord[], alerts: AlertRecord[], scope: Scope, now: number, warningLayer: boolean, reportLayer: boolean, regional: boolean) {
+  const areaCenters = labelIndex([...geometry['czech-regions'].features, ...geometry['czech-districts'].features])
+  const countryCenters = labelIndex(geometry.countries.features)
+  const byDistrict = new Map(geometry['czech-districts'].features.map(feature => [feature.properties.id, feature.properties.region]))
+  const warnings = new Map(alerts.filter(alert => currentAlert(alert, now) === 'active').map(alert => [alert.event_id, alert]))
+  const result: MapPin[] = []
+  for (const event of events) {
+    if (!scopeIncludes(scope, event.country)) continue
+    if (event.official_warning) {
+      const warning = warnings.get(event.event_id)?.warning
+      if (!warning || !warningLayer) continue
+      const ids = regional || !warning.district_ids.length ? warning.region_ids : warning.district_ids
+      for (const area of ids) {
+        const coordinates = areaCenters.get(area)
+        if (coordinates) result.push({ event, coordinates, alert: true })
+      }
+      continue
+    }
+    if (!reportLayer) continue
+    const point = event.geometry?.coordinates
+    const region = event.region ?? byDistrict.get(event.district ?? undefined)
+    const area = regional ? areaCenters.get(region) : areaCenters.get(event.district) ?? areaCenters.get(region)
+    const center = point ? [point[1], point[0]] as LatLngTuple : area ??
+      (event.geographic_precision === 'country' ? countryCenters.get(event.country) : undefined)
+    if (center && (event.kind !== 'institutional' || event.geographic_precision !== 'country')) {
+      result.push({ event, coordinates: center, alert: false })
+    }
+  }
+  return result
+}
+
+export function MapPanel({ events, alerts, scope, onScope, configuration, full = false, mapLinkQuery }: {
+  events: EventRecord[]; alerts: AlertRecord[]; scope: Scope; onScope: (scope: Scope) => void;
+  configuration?: PublicConfiguration; full?: boolean; mapLinkQuery?: Record<string, string>;
+}) {
+  const { now, preferences, selectEvent, locale, t, text } = useUi()
+  const element = useRef<HTMLDivElement>(null)
+  const map = useRef<LeafletMap | null>(null)
+  const [geometry, setGeometry] = useState<LayersData>()
+  const [mapFailed, setMapFailed] = useState(false)
+  const [retry, setRetry] = useState(0)
+  const [districts, setDistricts] = useState(true)
+  const [regional, setRegional] = useState(false)
+  const [warningLayer, setWarningLayer] = useState(true)
+  const [reportLayer, setReportLayer] = useState(true)
+  const [osm, setOsm] = useState(configuration?.map.default_layer === 'osm')
+  const [layersOpen, setLayersOpen] = useState(false)
+  const [zoom, setZoom] = useState(6)
+  const [cluster, setCluster] = useState<EventRecord[]>([])
+  const colors = mapColors[preferences.theme]
+
+  useEffect(() => {
+    let cancelled = false
+    void getGeometry().then(result => { if (!cancelled) { setGeometry(result); setMapFailed(false) } })
+      .catch(() => { if (!cancelled) setMapFailed(true) })
+    return () => { cancelled = true }
+  }, [retry])
+
+  useEffect(() => {
+    if (!element.current) return
+    const instance = L.map(element.current, {
+      scrollWheelZoom: false, zoomControl: false, attributionControl: false, zoomSnap: 0.25, zoomDelta: 0.75,
+      minZoom: 1, maxZoom: 13, maxBounds: [[-83, -180], [86, 180]], worldCopyJump: false,
+    })
+    instance.createPane('geography-labels').style.zIndex = '460'
+    instance.getPane('geography-labels')!.style.pointerEvents = 'none'
+    const change = () => setZoom(instance.getZoom())
+    instance.on('zoomend', change)
+    map.current = instance
+    const resize = new ResizeObserver(() => instance.invalidateSize({ pan: false }))
+    resize.observe(element.current)
+    return () => {
+      resize.disconnect()
+      instance.remove()
+      map.current = null
+    }
+  }, [])
+
+  const fit = () => {
+    const instance = map.current
+    if (!instance) return
+    const padding = instance.getSize().x < 550 ? 18 : 31
+    instance.fitBounds(extents[scope], { padding: [padding, padding], animate: false, maxZoom: 8 })
+    setZoom(instance.getZoom())
+    setCluster([])
+  }
+
+  useEffect(fit, [scope, full])
+
+  useEffect(() => {
+    const instance = map.current
+    if (!instance || !osm || !configuration?.map.tile_url.startsWith('https://')) return
+    const layer = L.tileLayer(configuration.map.tile_url, { maxNativeZoom: 19, noWrap: true }).addTo(instance)
+    return () => { layer.remove() }
+  }, [osm, configuration])
+
+  useEffect(() => {
+    const instance = map.current
+    if (!instance || !geometry) return
+    const group = L.layerGroup().addTo(instance)
+    const isCzech = scope === 'CZ'
+    if (!osm) {
+      L.geoJSON(geometry.countries, { interactive: false, style: {
+        color: colors.border, weight: 1, fillColor: colors.foreign, fillOpacity: 1,
+      } }).addTo(group)
+    }
+    if (isCzech || zoom > 5) {
+      if (!osm) {
+        L.geoJSON(geometry['czech-country'], { interactive: false, style: {
+          color: colors.outline, weight: 1.6, fillColor: colors.czech, fillOpacity: 1,
+        } }).addTo(group)
+        L.geoJSON(geometry.rivers, { interactive: false, style: { color: colors.river, weight: 1, opacity: 0.8 } }).addTo(group)
+      }
+      if (districts && zoom >= 5.7) {
+        L.geoJSON(geometry['czech-districts'], { interactive: false, style: { color: colors.district, weight: 0.65, fill: false } }).addTo(group)
+      }
+      L.geoJSON(geometry['czech-regions'], { interactive: false, style: { color: colors.region, weight: 1, fill: false } }).addTo(group)
+    }
+    if (!osm) {
+      const context = new Set(['DE', 'PL', 'AT', 'SK'])
+      for (const feature of geometry.countries.features) {
+        const { code, name, label } = feature.properties
+        if (!label || (scope !== 'WORLD' && !scopeIncludes(scope, code ?? null) && !context.has(code ?? ''))) continue
+        if (scope === 'WORLD' || (isCzech && zoom <= 5.5)) continue
+        if (isCzech && code === 'CZ') continue
+        addLabel(group, label, code ? new Intl.DisplayNames([locale], { type: 'region' }).of(code) ?? name : name,
+          'carto-country')
+      }
+      const localCities = new Set(['Praha', 'Brno', 'Ostrava', 'Plzeň', 'Liberec', 'Olomouc',
+        'České Budějovice', 'Hradec Králové', 'Jihlava', 'Zlín', 'Karlovy Vary', 'Ústí nad Labem', 'Pardubice',
+        'Dresden', 'Wrocław', 'Linz', 'Wien', 'Bratislava', 'Görlitz', 'Regensburg', 'Bielsko-Biała'])
+      if (zoom >= 5.5) {
+        for (const feature of geometry.places.features as Feature<Point, FeatureProperties>[]) {
+          const { name, capital } = feature.properties
+          if (!capital && !localCities.has(name) && zoom < 8) continue
+          addLabel(group, feature.geometry.coordinates as [number, number], name, capital ? 'carto-city carto-capital' : 'carto-city')
+        }
+      }
+    }
+    return () => { group.remove() }
+  }, [geometry, colors, scope, districts, osm, zoom, locale])
+
+  const pins = useMemo(() => geometry ? pinData(geometry, events, alerts, scope, now, warningLayer, reportLayer, regional && scope === 'CZ') : [],
+    [geometry, events, alerts, scope, now, warningLayer, reportLayer, regional])
+  const pinnedEvents = useMemo(() => [...new Map(pins.map(pin => [pin.event.event_id, pin.event])).values()], [pins])
+
+  useEffect(() => {
+    const instance = map.current
+    if (!instance || !geometry) return
+    const group = L.layerGroup().addTo(instance)
+    const featured = new Set(pins.filter(pin => pin.alert).map(pin => pin.event.event_id))
+    const areaIds = new Set(alerts.filter(alert => featured.has(alert.event_id)).flatMap(alert =>
+      alert.warning.district_ids.length ? alert.warning.district_ids : alert.warning.region_ids))
+    const affected = [...geometry['czech-regions'].features, ...geometry['czech-districts'].features]
+      .filter(feature => areaIds.has(feature.properties.id ?? ''))
+    if (affected.length) L.geoJSON({ type: 'FeatureCollection', features: affected } as MapData, { interactive: false, style: {
+      fillColor: '#E3AD4F', fillOpacity: 0.18, color: '#BB914C', weight: 1.15, dashArray: '3 3',
+    } }).addTo(group)
+    const buckets = new Map<string, MapPin[]>()
+    for (const pin of pins) {
+      const screen = instance.project(pin.coordinates, zoom)
+      const key = Math.floor(screen.x / 47) + ':' + Math.floor(screen.y / 47)
+      const bucket = buckets.get(key) ?? []
+      bucket.push(pin)
+      buckets.set(key, bucket)
+    }
+    for (const bucket of buckets.values()) {
+      const records = [...new Map(bucket.map(pin => [pin.event.event_id, pin.event])).values()]
+      const point = bucket[0].coordinates
+      const official = bucket.some(pin => pin.alert)
+      const mapPin = document.createElement('span')
+      mapPin.className = 'map-pin ' + (official ? 'map-pin-warning' : 'map-pin-event')
+      mapPin.textContent = records.length > 1 ? String(records.length) : official ? '!' : '•'
+      mapPin.setAttribute('aria-hidden', 'true')
+      const marker = L.marker(point, {
+        icon: L.divIcon({ html: mapPin, className: 'map-pin-wrapper', iconSize: [25, 25], iconAnchor: [12, 12] }),
+        title: records.length > 1 ? text(records.length + ' záznamů', records.length + ' records') : records[0].title,
+        keyboard: true,
+      }).addTo(group)
+      marker.getElement()?.setAttribute('aria-label', marker.options.title ?? '')
+      marker.on('click', () => {
+        if (records.length === 1) selectEvent(records[0])
+        else setCluster(records)
+      })
+    }
+    return () => { group.remove() }
+  }, [geometry, pins, zoom, alerts, selectEvent, text])
+
+  return <section className={'panel map-panel' + (full ? ' map-full' : '')}>
+    <PanelHeading title={t('mapTitle')} icon={<MapIcon size={18} />} action={full
+      ? <ScopeSelect value={scope} onChange={onScope} label={t('defaultMap')} />
+      : <a href={routeLink('map', mapLinkQuery ?? { scope })} className="icon-button panel-icon" aria-label={t('mapView')} title={t('mapView')}><ArrowUpRight size={19} /></a>} />
+    <div className={'map-frame' + (osm && preferences.theme === 'dark' ? ' map-tiles-dark' : '')}>
+      <div className="interactive-map" ref={element} role="region" aria-label={t('mapTitle')} />
+      <div className="map-grid" aria-hidden="true" />
+      {mapFailed && <div className="map-overlay"><Empty action={<button className="button" onClick={() => setRetry(value => value + 1)}>{t('retry')}</button>}>
+        {text('Mapová data nejsou dostupná.', 'Map data are unavailable.')}
+      </Empty></div>}
+      <div className="map-toolbar">
+        <button type="button" className="map-button layer-button" onClick={() => setLayersOpen(value => !value)}
+          aria-label={t('mapLayers')} aria-expanded={layersOpen}><Layers size={17} /><span>{t('mapLayers')}</span></button>
+        {layersOpen && <div className="map-layer-menu">
+          <label><input type="checkbox" checked={districts} onChange={event => setDistricts(event.target.checked)} />{t('showDistricts')}</label>
+          {scope === 'CZ' && <label><input type="checkbox" checked={regional} onChange={event => setRegional(event.target.checked)} />{text('Seskupit po krajích', 'Group by region')}</label>}
+          <label><input type="checkbox" checked={warningLayer} onChange={event => setWarningLayer(event.target.checked)} />{t('showAlerts')}</label>
+          <label><input type="checkbox" checked={reportLayer} onChange={event => setReportLayer(event.target.checked)} />{t('showReports')}</label>
+          {configuration && <label><input type="checkbox" checked={osm} onChange={event => setOsm(event.target.checked)} />{t('mapTiles')}: {configuration.map.tile_attribution}</label>}
+        </div>}
+      </div>
+      <div className="map-zoom">
+        <button type="button" className="map-button" aria-label={t('zoomIn')} onClick={() => map.current?.zoomIn()}><Plus size={17} /></button>
+        <button type="button" className="map-button" aria-label={t('zoomOut')} onClick={() => map.current?.zoomOut()}><Minus size={17} /></button>
+        <button type="button" className="map-button map-reset" aria-label={t('resetMap')} onClick={fit}><Crosshair size={17} /></button>
+      </div>
+      <div className="map-credits">
+        {osm && <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© {configuration?.map.tile_attribution}</a>}
+        <a href="https://ags.cuzk.gov.cz/arcgis/rest/services/RUIAN/MapServer" target="_blank" rel="noreferrer">© ČÚZK</a>
+        <a href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noreferrer">Natural Earth</a>
+      </div>
+      {cluster.length > 0 && <div className="map-cluster-menu">
+        <button type="button" className="text-link" onClick={() => setCluster([])}>{t('close')}</button>
+        <ul>{cluster.map(event => <li key={event.event_id}><button type="button" onClick={() => selectEvent(event)}>{event.title}</button></li>)}</ul>
+      </div>}
+    </div>
+    <div className="map-legend">
+      <span><i className="legend-outline" />{t('granularity')}</span>
+      {warningLayer && <span><i className="legend-alert">!</i>{t('alerts')}</span>}
+      {reportLayer && <span><i className="legend-event" />{t('recorded')}</span>}
+    </div>
+    {full && <details className="map-accessible"><summary>{t('listAlternative')} ({pinnedEvents.length})</summary>
+      <p>{t('mapNoPosition')}</p>
+      <ul>{pinnedEvents.map(event => <li key={event.event_id}><button type="button" className="text-link" onClick={() => selectEvent(event)}>{event.title}</button></li>)}</ul>
+    </details>}
+  </section>
+}

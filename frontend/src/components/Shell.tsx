@@ -1,0 +1,102 @@
+import { Activity, Command, Database, Menu, Moon, Search, Sun } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { navigation, routes, type Route } from '../config/navigation'
+import { routeLink } from '../hooks/useRoute'
+import { asset, statusFresh, time } from '../services/data'
+import type { Dataset } from '../types/data'
+import { useUi } from './context'
+import { Modal } from './Dialog'
+
+export function Shell({ children, route, data, failed, onSearch }: {
+  children: ReactNode; route: Route; data?: Dataset; failed: boolean; onSearch: () => void;
+}) {
+  const { preferences, update, locale, text, t, now } = useUi()
+  const [mobileMenu, setMobileMenu] = useState(false)
+  const descriptor = routes.find(item => item.id === route)
+  const [clockTime, setClockTime] = useState(Date.now())
+  useEffect(() => {
+    const interval = window.setInterval(() => setClockTime(Date.now()), 1000)
+    return () => window.clearInterval(interval)
+  }, [])
+  const current = new Date(clockTime)
+  const day = time(current, locale, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })
+  const clock = time(current, locale, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+  const zone = new Intl.DateTimeFormat('en', { timeZone: 'Europe/Prague', timeZoneName: 'short' }).formatToParts(current)
+    .find(part => part.type === 'timeZoneName')?.value
+  const fresh = statusFresh(data?.status, now) && !failed
+  const full = fresh && data?.status.healthy_connectors === data?.status.active_connectors
+  const status = !data?.status.last_successful_update ? t('dataUnavailable') : !fresh ? t('dataStale') : full ? t('dataOnline') : t('dataPartial')
+  const toggleTheme = () => update({ theme: preferences.theme === 'dark' ? 'light' : 'dark' })
+
+  useEffect(() => {
+    document.title = 'STRATGRID – ' + (descriptor ? t(descriptor.label) : t('subtitle'))
+  }, [route, locale, descriptor, t])
+
+  const renderNav = () => <nav className="side-nav" aria-label={t('siteNav')}>{navigation.map(group =>
+    <div className="side-group" key={group.label}>
+      <p>{t(group.label)}</p>
+      {group.pages.map(({ id, label, icon: Icon }) => <a key={id} href={routeLink(id)}
+        aria-current={id === route ? 'page' : undefined} onClick={() => setMobileMenu(false)}>
+        <Icon size={17} aria-hidden="true" /><span>{t(label)}</span>
+      </a>)}
+    </div>)}</nav>
+  const brand = <a href={routeLink('overview')} className="brand">
+    <img width="42" height="42" src={asset(preferences.theme === 'dark' ? 'brand/logo.svg' : 'brand/logo-light.svg')} alt="" />
+    <div><strong>STRATGRID</strong><span>{text('Situační zpravodajství', 'Situational intelligence')}</span></div>
+  </a>
+  const statusPill = <a href={routeLink('sources')} className={'live-status ' + (full ? 'live-good' : 'live-neutral')} title={status}>
+    <span aria-hidden="true" />{status}
+  </a>
+
+  return <div className="app-shell">
+    <a className="skip-link" href="#main" onClick={event => { event.preventDefault(); document.getElementById('main')?.focus() }}>{t('skip')}</a>
+    <aside className="sidebar">
+      {brand}
+      {renderNav()}
+      <div className="side-footer"><Activity size={16} aria-hidden="true" /><span>{t('independent')}</span></div>
+    </aside>
+    <div className="app-main">
+      <header className="topbar">
+        <button type="button" className="icon-button mobile-menu" aria-label={t('menu')} onClick={() => setMobileMenu(true)}><Menu size={22} /></button>
+        <div className="brand-mobile">{brand}</div>
+        <div className="topbar-status">
+          {statusPill}
+          <span className="topbar-separator" aria-hidden="true" />
+          <span className="last-updated" title={t('lastUpdate')}>
+            <Database size={13} aria-hidden="true" />
+            {t('updated')} <time dateTime={data?.status.last_successful_update ?? undefined}>
+              {time(data?.status.last_successful_update ?? null, locale, { hour: '2-digit', minute: '2-digit' })}
+            </time>
+          </span>
+        </div>
+        <div className="topbar-actions">
+          <div className="clock"><span>{day}</span><time dateTime={current.toISOString()}>{clock} <small>{zone?.replace('GMT+1', 'CET').replace('GMT+2', 'CEST')}</small></time></div>
+          <div className="search-control">
+            <button type="button" className="search-button" onClick={onSearch} aria-label={t('searchEvents')} aria-keyshortcuts="Control+K Meta+K">
+              <Search size={17} aria-hidden="true" /><span>{t('search')}</span>
+            </button>
+            <kbd aria-hidden="true"><Command size={11} /> K</kbd>
+          </div>
+          <button type="button" className="icon-button theme-button" onClick={toggleTheme}
+            aria-label={preferences.theme === 'dark' ? text('Přepnout na světlý režim', 'Switch to light mode') : text('Přepnout na tmavý režim', 'Switch to dark mode')}>
+            {preferences.theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}
+          </button>
+        </div>
+      </header>
+      <div className="mobile-status">
+        {statusPill}
+        <span className="last-updated">{t('updated')} <time dateTime={data?.status.last_successful_update ?? undefined}>
+          {time(data?.status.last_successful_update ?? null, locale, { hour: '2-digit', minute: '2-digit' })}
+        </time></span>
+        <time dateTime={current.toISOString()} title={day}>{clock.slice(0, 5)} {zone?.replace('GMT+1', 'CET').replace('GMT+2', 'CEST')}</time>
+      </div>
+      <main id="main" className="main-content" tabIndex={-1}>
+        {children}
+        <footer className="main-footer">
+          <span>STRATGRID <span aria-hidden="true">·</span> {t('slogan')}</span><a href={routeLink('methods')}>{t('about')}</a>
+        </footer>
+      </main>
+    </div>
+    {mobileMenu && <Modal title={t('menu')} onClose={() => setMobileMenu(false)}>{renderNav()}</Modal>}
+  </div>
+}

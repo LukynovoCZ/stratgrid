@@ -1,0 +1,76 @@
+from datetime import datetime, timedelta
+from typing import Callable
+
+from backend.collectors.feeds import parse_gdacs, parse_rss, parse_usgs
+from backend.collectors.http import CollectionError, CollectorClient, Download
+from backend.collectors.weather import latest_cap_url, parse_bulletin, parse_meteoalarm
+from backend.validators.models import Model, Observation, PublicSource, Source, Utc
+
+
+class CacheEntry(Model):
+    url: str
+    etag: str | None
+    modified: str | None
+
+
+class SourceCache(Model):
+    validators: dict[str, CacheEntry] = {}
+    article_ids: list[str] = []
+    document_url: str | None = None
+    last_document_at: Utc | None = None
+    complete_bulletin: bool = False
+    superseded_references: list[str] = []
+
+
+def collect(
+    source: Source, client: CollectorClient, cache: SourceCache, now: datetime, orp: dict, iso_codes: dict,
+) -> tuple[list[Observation] | None, SourceCache]:
+    if source.endpoint is None:
+        raise CollectionError("Source has no data endpoint")
+    cache = cache.model_copy(deep=True)
+
+    def fetch(url: str, conditional: bool = True) -> Download:
+        previous = cache.validators.get(url) if conditional else None
+        response = client.fetch(
+            url, source.allowed_hosts, etag=previous.etag if previous else None, modified=previous.modified if previous else None,
+        )
+        cache.validators[url] = CacheEntry(url=response.url, etag=response.etag, modified=response.modified)
+        return response
+
+    endpoint = str(source.endpoint)
+    source_document = fetch(endpoint)
+    if source.method == "cap-directory":
+        if source_document.body is None:
+            if not cache.document_url:
+                raise CollectionError("304 without a cached bulletin")
+            return None, cache
+        bulletin_url = latest_cap_url(source_document.body, source_document.url, now)
+        bulletin = fetch(bulletin_url)
+        cache.validators = {key: cache.validators[key] for key in (endpoint, bulletin_url)}
+        cache.document_url = bulletin_url
+        if bulletin.body is None:
+            return None, cache
+        details = parse_bulletin(bulletin.body, bulletin.url, source, orp)
+        if details.issued_at > now + timedelta(minutes=5):
+            raise CollectionError("CAP issuance time is in the future")
+        if cache.last_document_at and details.issued_at < cache.last_document_at:
+            raise CollectionError("CAP directory returned an older bulletin")
+        cache.last_document_at = details.issued_at
+        cache.complete_bulletin = details.complete
+        cache.superseded_references = details.supersedes
+        return details.observations, cache
+    if source_document.body is None:
+        return None, cache
+    parsers: dict[str, Callable[[bytes], list[Observation]]] = {
+        "gdacs-rss": lambda body: parse_gdacs(body, source, iso_codes),
+        "meteoalarm-atom": lambda body: parse_meteoalarm(body, source),
+        "rss": lambda body: parse_rss(body, source),
+        "usgs-geojson": lambda body: parse_usgs(body, source),
+    }
+    if source.method not in parsers:
+        raise CollectionError("Connector has no automated parser")
+    return parsers[source.method](source_document.body), cache
+
+
+def is_warning_source(source: Source | PublicSource) -> bool:
+    return source.connector == "enabled" and source.method in {"cap-directory", "meteoalarm-atom"}

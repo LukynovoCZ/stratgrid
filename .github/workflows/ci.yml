@@ -1,0 +1,41 @@
+name: Validation and browser tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: python -m pip install --upgrade "pip>=26.2,<27"
+      - run: python -m pip install -r requirements.lock
+      - run: python -m pytest backend/tests -q
+      - run: python -m backend validate
+      - run: npm ci
+      - run: npm run build
+      - run: python -m backend validate --output dist
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - run: npm audit --audit-level=high
+      - run: python -m pip_audit --local

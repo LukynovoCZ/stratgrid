@@ -1,0 +1,7 @@
+<rss version="2.0" xmlns:gdacs="http://www.gdacs.org" xmlns:georss="http://www.georss.org/georss">
+<channel><title>GDACS Example</title>
+  <item><guid>EQ1</guid><title>Fixture only</title><link>http://www.gdacs.org/report.aspx?eventtype=EQ&amp;eventid=1</link>
+  <pubDate>Sun, 29 Nov 2026 09:00:00 GMT</pubDate><gdacs:eventtype>EQ</gdacs:eventtype>
+  <gdacs:country>Test country</gdacs:country><gdacs:iso3>SVK</gdacs:iso3>
+  <georss:point>48.7 19.1</georss:point><gdacs:alertlevel>Orange</gdacs:alertlevel></item>
+</channel></rss>

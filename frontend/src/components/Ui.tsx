@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { useUi } from './context'
 import { scopeLabels } from '../config/navigation'
-import { httpsLink, time } from '../services/data'
+import { countryName, httpsLink, time } from '../services/data'
 import { severityLevels } from '../types/data'
 import type { Category, EventRecord, Scope, Severity, Verification } from '../types/data'
 
@@ -77,6 +77,20 @@ export function ScopeSelect({ value, onChange, label }: { value: Scope; onChange
   return <select className="control" aria-label={label ?? t('overviewScope')} value={value}
     onChange={event => onChange(event.target.value as Scope)}>
     {Object.entries(scopeLabels).map(([id, text]) => <option key={id} value={id}>{t(text)}</option>)}
+  </select>
+}
+
+export function CountrySelect({ records, value, onChange }: {
+  records: readonly { country: string | null }[]; value: string; onChange: (country: string) => void;
+}) {
+  const { locale, t, text } = useUi()
+  const codes = new Set(records.flatMap(record => record.country ? [record.country] : []))
+  if (value) codes.add(value)
+  const countries = [...codes].map(code => ({ code, label: countryName(code, locale) ?? code }))
+    .sort((left, right) => left.label.localeCompare(right.label, locale))
+  return <select className="control" aria-label={t('country')} value={value} onChange={event => onChange(event.target.value)}>
+    <option value="">{text('Země podle oblasti', 'Any country in area')}</option>
+    {countries.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
   </select>
 }
 

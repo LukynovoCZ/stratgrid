@@ -1,8 +1,9 @@
 import { BellRing, ExternalLink, Rss } from 'lucide-react'
 import { useState } from 'react'
 import { useUi } from '../../components/context'
-import { CategoryIcon, Empty, EventTime, PageHeading, PanelHeading, ScopeSelect, SeverityBadge, SeveritySelect } from '../../components/Ui'
-import { asset, countryName, currentAlert, httpsLink, millis, scopeIncludes } from '../../services/data'
+import { useGeographicFilter } from '../../hooks/useGeographicFilter'
+import { CountrySelect, CategoryIcon, Empty, EventTime, PageHeading, PanelHeading, ScopeSelect, SeverityBadge, SeveritySelect } from '../../components/Ui'
+import { asset, countryName, currentAlert, httpsLink, millis } from '../../services/data'
 import type { Dataset, Severity } from '../../types/data'
 import { AreaSelects, toScope } from '../archive/EventBrowser'
 
@@ -10,20 +11,21 @@ const tabs = ['active', 'upcoming', 'past', 'all'] as const
 
 export function Alerts({ data, params }: { data: Dataset; params: URLSearchParams }) {
   const { t, locale, preferences, now, selectEvent, text } = useUi()
-  const [scope, setScope] = useState(toScope(params.get('scope'), preferences.scope))
+  const area = useGeographicFilter(toScope(params.get('scope'), preferences.scope), params.get('country'))
   const [tab, setTab] = useState<typeof tabs[number]>('active')
   const [severity, setSeverity] = useState<Severity | ''>('')
   const [region, setRegion] = useState(preferences.region)
   const [district, setDistrict] = useState(preferences.district)
   const [limit, setLimit] = useState(25)
   const labels = { active: t('current'), upcoming: t('upcoming'), past: t('past'), all: t('all') }
-  const relevant = data.alerts.filter(alert => scopeIncludes(scope, alert.country) &&
-    (scope !== 'CZ' || (
+  const relevant = data.alerts.filter(alert => area.matches(alert.country) &&
+    (!area.czechArea || (
       (!region || alert.warning.region_ids.includes(region)) && (!district || alert.warning.district_ids.includes(district))
     )) && (!severity || severity === alert.severity))
   const alerts = relevant.filter(alert => tab === 'all' || tab === currentAlert(alert, now))
   const weatherConnectors = data.sources.filter(source => source.connector === 'enabled' && source.default_category === 'weather-warnings' &&
-    (scope === 'WORLD' || scope === 'EU' || source.coverage.includes(scope)))
+    (area.country ? source.coverage.includes(area.country) :
+      area.scope === 'WORLD' || area.scope === 'EU' || source.coverage.includes(area.scope)))
   const hasFresh = weatherConnectors.some(source => source.availability === 'healthy' &&
     now - millis(source.last_success_at) <= data.status.stale_after_minutes * 60_000)
   const events = new Map(data.events.map(event => [event.event_id, event]))
@@ -35,9 +37,10 @@ export function Alerts({ data, params }: { data: Dataset; params: URLSearchParam
       'This area has no freshly checked warning coverage. Consult the official issuing service.',
     )}</div>}
     <div className="panel filter-panel filter-controls">
-      <ScopeSelect value={scope} onChange={setScope} />
+      <ScopeSelect value={area.scope} onChange={area.changeScope} />
+      <CountrySelect records={data.alerts} value={area.country} onChange={area.changeCountry} />
       <SeveritySelect value={severity} onChange={setSeverity} />
-      {scope === 'CZ' && <AreaSelects regions={data.regions} region={region} district={district}
+      {area.czechArea && <AreaSelects regions={data.regions} region={region} district={district}
         onRegion={id => { setRegion(id); setDistrict('') }} onDistrict={setDistrict} />}
     </div>
     <section className="panel">

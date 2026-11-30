@@ -80,7 +80,7 @@ class Source(Model):
     type: Literal["primary", "secondary", "measurement", "aggregator"]
     homepage: HttpUrl
     endpoint: HttpUrl | None = None
-    method: Literal["cap-directory", "rss", "gdacs-rss", "meteoalarm-atom", "usgs-geojson", "manual"]
+    method: Literal["cap-directory", "rss", "gdacs-rss", "meteoalarm-atom", "usgs-geojson", "srti-turtle", "manual"]
     languages: list[Literal["cs", "en", "sk", "multiple"]]
     coverage: list[str]
     update_target_minutes: int | None = Field(default=None, ge=30)
@@ -107,6 +107,7 @@ class Source(Model):
 class SourceState(Model):
     availability: Availability = "pending"
     last_success_at: Utc | None = None
+    data_updated_at: Utc | None = None
     last_attempt_at: Utc | None = None
     last_error_at: Utc | None = None
     last_error: str | None = None
@@ -165,6 +166,8 @@ class Observation(Model):
     geometry: Point | None = None
     occurred_at: Utc | None = None
     source_updated_at: Utc | None = None
+    valid_from: Utc | None = None
+    valid_until: Utc | None = None
     severity: Severity = Severity.UNKNOWN
     authority_confirmed: bool = False
     checked_claim: Identifier | None = None

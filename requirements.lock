@@ -19,6 +19,7 @@ license-expression==30.4.4
 markdown-it-py==4.3.0
 mdurl==0.1.2
 msgpack==1.2.4
+numpy==2.5.5
 packageurl-python==0.17.6
 packaging==26.4
 pip-requirements-parser==32.0.1
@@ -33,8 +34,10 @@ Pygments==2.21.0
 pyparsing==3.3.3
 pytest==9.2.0
 PyYAML==6.0.4
+rdflib==7.6.0
 requests==2.34.2
 rich==15.0.0
+shapely==2.2.0
 sortedcontainers==2.4.0
 soupsieve==4.1.3
 tomli==2.5.0

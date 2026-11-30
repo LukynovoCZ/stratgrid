@@ -106,9 +106,9 @@ function pinData(geometry: LayersData, events: EventRecord[], alerts: AlertRecor
   return result
 }
 
-export function MapPanel({ events, alerts, scope, onScope, configuration, full = false, mapLinkQuery }: {
+export function MapPanel({ events, alerts, scope, country, onScope, configuration, full = false, mapLinkQuery }: {
   events: EventRecord[]; alerts: AlertRecord[]; scope: Scope; onScope: (scope: Scope) => void;
-  configuration?: PublicConfiguration; full?: boolean; mapLinkQuery?: Record<string, string>;
+  country?: string; configuration?: PublicConfiguration; full?: boolean; mapLinkQuery?: Record<string, string>;
 }) {
   const { now, preferences, selectEvent, locale, t, text } = useUi()
   const element = useRef<HTMLDivElement>(null)
@@ -125,6 +125,10 @@ export function MapPanel({ events, alerts, scope, onScope, configuration, full =
   const [zoom, setZoom] = useState(6)
   const [cluster, setCluster] = useState<EventRecord[]>([])
   const colors = mapColors[preferences.theme]
+  const isCzech = scope === 'CZ' || country === 'CZ'
+  const countryFeature = !country ? undefined : country === 'CZ'
+    ? geometry?.['czech-country'].features[0]
+    : geometry?.countries.features.find(feature => feature.properties.code === country)
 
   useEffect(() => {
     let cancelled = false
@@ -157,12 +161,13 @@ export function MapPanel({ events, alerts, scope, onScope, configuration, full =
     const instance = map.current
     if (!instance) return
     const padding = instance.getSize().x < 550 ? 18 : 31
-    instance.fitBounds(extents[scope], { padding: [padding, padding], animate: false, maxZoom: 8 })
+    const bounds = countryFeature ? L.geoJSON(countryFeature).getBounds() : null
+    instance.fitBounds(bounds?.isValid() ? bounds : extents[scope], { padding: [padding, padding], animate: false, maxZoom: 8 })
     setZoom(instance.getZoom())
     setCluster([])
   }
 
-  useEffect(fit, [scope, full])
+  useEffect(fit, [scope, full, countryFeature])
 
   useEffect(() => {
     const instance = map.current
@@ -175,7 +180,6 @@ export function MapPanel({ events, alerts, scope, onScope, configuration, full =
     const instance = map.current
     if (!instance || !geometry) return
     const group = L.layerGroup().addTo(instance)
-    const isCzech = scope === 'CZ'
     if (!osm) {
       L.geoJSON(geometry.countries, { interactive: false, style: {
         color: colors.border, weight: 1, fillColor: colors.foreign, fillOpacity: 1,
@@ -198,7 +202,7 @@ export function MapPanel({ events, alerts, scope, onScope, configuration, full =
       for (const feature of geometry.countries.features) {
         const { code, name, label } = feature.properties
         if (!label || (scope !== 'WORLD' && !scopeIncludes(scope, code ?? null) && !context.has(code ?? ''))) continue
-        if (scope === 'WORLD' || (isCzech && zoom <= 5.5)) continue
+        if ((scope === 'WORLD' && !country) || (isCzech && zoom <= 5.5)) continue
         if (isCzech && code === 'CZ') continue
         addLabel(group, label, code ? new Intl.DisplayNames([locale], { type: 'region' }).of(code) ?? name : name,
           'carto-country')
@@ -215,10 +219,10 @@ export function MapPanel({ events, alerts, scope, onScope, configuration, full =
       }
     }
     return () => { group.remove() }
-  }, [geometry, colors, scope, districts, osm, zoom, locale])
+  }, [geometry, colors, scope, country, isCzech, districts, osm, zoom, locale])
 
-  const pins = useMemo(() => geometry ? pinData(geometry, events, alerts, scope, now, warningLayer, reportLayer, regional && scope === 'CZ') : [],
-    [geometry, events, alerts, scope, now, warningLayer, reportLayer, regional])
+  const pins = useMemo(() => geometry ? pinData(geometry, events, alerts, scope, now, warningLayer, reportLayer, regional && isCzech) : [],
+    [geometry, events, alerts, scope, now, warningLayer, reportLayer, regional, isCzech])
   const pinnedEvents = useMemo(() => [...new Map(pins.map(pin => [pin.event.event_id, pin.event])).values()], [pins])
 
   useEffect(() => {
@@ -278,7 +282,7 @@ export function MapPanel({ events, alerts, scope, onScope, configuration, full =
           aria-label={t('mapLayers')} aria-expanded={layersOpen}><Layers size={17} /><span>{t('mapLayers')}</span></button>
         {layersOpen && <div className="map-layer-menu">
           <label><input type="checkbox" checked={districts} onChange={event => setDistricts(event.target.checked)} />{t('showDistricts')}</label>
-          {scope === 'CZ' && <label><input type="checkbox" checked={regional} onChange={event => setRegional(event.target.checked)} />{text('Seskupit po krajích', 'Group by region')}</label>}
+          {isCzech && <label><input type="checkbox" checked={regional} onChange={event => setRegional(event.target.checked)} />{text('Seskupit po krajích', 'Group by region')}</label>}
           <label><input type="checkbox" checked={warningLayer} onChange={event => setWarningLayer(event.target.checked)} />{t('showAlerts')}</label>
           <label><input type="checkbox" checked={reportLayer} onChange={event => setReportLayer(event.target.checked)} />{t('showReports')}</label>
           {configuration && <label><input type="checkbox" checked={osm} onChange={event => setOsm(event.target.checked)} />{t('mapTiles')}: {configuration.map.tile_attribution}</label>}

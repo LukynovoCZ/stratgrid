@@ -1,3 +1,4 @@
+import { TrafficFreshness } from './TrafficFreshness'
 import { useUi } from './context'
 import { Modal } from './Dialog'
 import { CategoryIcon, EventTime, eventKind, SeverityBadge, SourceLink, VerificationBadge } from './Ui'
@@ -21,16 +22,17 @@ export function EventDetail({ event, data, onClose }: { event: EventRecord; data
       <div><p>{eventKind(event, t)} · {category?.name[locale]}</p><h3>{event.title}</h3></div>
     </div>
     <div className="detail-tags"><VerificationBadge value={event.verification_status} /><SeverityBadge severity={event.severity} /></div>
+    {event.sources.some(source => source.source_id === 'srti') && <TrafficFreshness data={data} />}
     <p>{event.summary}</p>
     <dl className="detail-grid">
       <div><dt>{t('published')}</dt><dd><EventTime value={event.published_at} /></dd></div>
       <div><dt>{t('occurred')}</dt><dd><EventTime value={event.occurred_at} /></dd></div>
       <div><dt>{t('uncertainty')}</dt><dd>{accuracy[event.geographic_precision]}</dd></div>
       <div><dt>{t('country')} / {t('region')}</dt><dd>{place || t('unknown')}</dd></div>
-      {alert && <>
-        <div><dt>{t('validFrom')}</dt><dd><EventTime value={alert.warning.valid_from} /></dd></div>
-        <div><dt>{t('validUntil')}</dt><dd><EventTime value={alert.warning.valid_until} /></dd></div>
-        {alert.warning.area_names.length > 0 && <div className="detail-span"><dt>{t('warningAreas')}</dt><dd>{alert.warning.area_names.join(' · ')}</dd></div>}
+      {(alert || event.valid_from || event.valid_until) && <>
+        <div><dt>{t('validFrom')}</dt><dd><EventTime value={alert?.warning.valid_from ?? event.valid_from} /></dd></div>
+        <div><dt>{t('validUntil')}</dt><dd><EventTime value={alert?.warning.valid_until ?? event.valid_until} /></dd></div>
+        {alert && alert.warning.area_names.length > 0 && <div className="detail-span"><dt>{t('warningAreas')}</dt><dd>{alert.warning.area_names.join(' · ')}</dd></div>}
       </>}
     </dl>
     <h3>{t('evidence')}</h3>

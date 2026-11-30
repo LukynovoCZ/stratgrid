@@ -1,10 +1,12 @@
+import { TrafficFreshness } from '../../components/TrafficFreshness'
 import Fuse from 'fuse.js'
 import { Archive, Filter, Newspaper, Search, ShieldCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useUi } from '../../components/context'
+import { useGeographicFilter } from '../../hooks/useGeographicFilter'
 import { EventRows } from '../../components/EventRows'
-import { CategorySelect, Empty, PageHeading, PanelHeading, PeriodSelect, ScopeSelect, SeveritySelect } from '../../components/Ui'
-import { eventInArea, hour, millis, pragueDay, publishedTime, scopeIncludes, severityIncludes } from '../../services/data'
+import { CountrySelect, CategorySelect, Empty, PageHeading, PanelHeading, PeriodSelect, ScopeSelect, SeveritySelect } from '../../components/Ui'
+import { eventInArea, hour, millis, pragueDay, publishedTime, severityIncludes } from '../../services/data'
 import type { Dataset, EventRecord, Region, Scope, Severity } from '../../types/data'
 
 export const toScope = (raw: string | null, fallback: Scope): Scope =>
@@ -37,7 +39,7 @@ export function EventBrowser({ data, params, mode }: { data: Dataset; params: UR
   const { preferences, now, t, text, locale } = useUi()
   const initialPeriod = Number(params.get('period'))
   const [query, setQuery] = useState(params.get('q') ?? '')
-  const [scope, setScope] = useState(toScope(params.get('scope'), preferences.scope))
+  const area = useGeographicFilter(toScope(params.get('scope'), preferences.scope), params.get('country'))
   const [category, setCategory] = useState(mode === 'cyber' ? 'cyber-security' : params.get('category') ?? '')
   const [severity, setSeverity] = useState<Severity | ''>('')
   const [region, setRegion] = useState(preferences.region)
@@ -49,8 +51,8 @@ export function EventBrowser({ data, params, mode }: { data: Dataset; params: UR
   const alertIndex = new Map(data.alerts.map(alert => [alert.event_id, alert]))
   const searchable = useSearch(data.events, query)
   const matches = searchable.filter(event =>
-    scopeIncludes(scope, event.country) &&
-    (scope !== 'CZ' || eventInArea(event, alertIndex.get(event.event_id), region, district)) &&
+    area.matches(event.country) &&
+    (!area.czechArea || eventInArea(event, alertIndex.get(event.event_id), region, district)) &&
     (!category || category === event.category) &&
     (!severity ? severityIncludes(event.severity, preferences.severity) : severity === event.severity) &&
     (!source || event.sources.some(article => article.source_id === source)) &&
@@ -65,7 +67,7 @@ export function EventBrowser({ data, params, mode }: { data: Dataset; params: UR
     timelineDates.set(day, group)
   }
   const clear = () => {
-    setQuery(''); setScope('WORLD'); setCategory(mode === 'cyber' ? 'cyber-security' : ''); setSeverity('')
+    setQuery(''); area.changeScope('WORLD'); area.changeCountry(''); setCategory(mode === 'cyber' ? 'cyber-security' : ''); setSeverity('')
     setRegion(''); setDistrict(''); setSource(''); setPeriod(0); setLimit(20)
   }
   return <>
@@ -73,12 +75,14 @@ export function EventBrowser({ data, params, mode }: { data: Dataset; params: UR
       ? text('Historie událostí a jejich zdrojových záznamů.', 'Event history and associated sources.')
       : mode === 'cyber' ? text('Veřejná upozornění a doporučení ke kybernetické bezpečnosti.', 'Public cybersecurity advisories and guidance.')
       : text('Veřejné zprávy, institucionální oznámení a měření.', 'Public news, institutional notices and measurements.')} />
+    {(category === 'transport' || source === 'srti') && <TrafficFreshness data={data} />}
     <section className="panel filter-panel" aria-label={t('searchEvents')}>
       <div className="filter-search"><Search size={18} aria-hidden="true" /><input aria-label={t('searchEvents')}
         placeholder={t('searchPlaceholder')} value={query} onChange={event => { setQuery(event.target.value); setLimit(20) }} /></div>
       <div className="filter-controls">
         <Filter size={17} aria-hidden="true" className="filter-decoration" />
-        <ScopeSelect value={scope} onChange={setScope} />
+        <ScopeSelect value={area.scope} onChange={area.changeScope} />
+        <CountrySelect records={data.events} value={area.country} onChange={area.changeCountry} />
         {mode !== 'cyber' && <CategorySelect value={category} categories={data.categories} onChange={setCategory} />}
         <SeveritySelect value={severity} onChange={setSeverity} />
         <PeriodSelect value={period} onChange={setPeriod} />
@@ -86,7 +90,7 @@ export function EventBrowser({ data, params, mode }: { data: Dataset; params: UR
           <option value="">{t('anySource')}</option>{data.sources.map(item =>
             <option key={item.id} value={item.id}>{item.short_name}</option>)}
         </select>
-        {scope === 'CZ' && <AreaSelects regions={data.regions} region={region} district={district}
+        {area.czechArea && <AreaSelects regions={data.regions} region={region} district={district}
           onRegion={id => { setRegion(id); setDistrict('') }} onDistrict={setDistrict} />}
       </div>
     </section>

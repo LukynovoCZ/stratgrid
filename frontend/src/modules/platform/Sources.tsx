@@ -49,6 +49,7 @@ export function Sources({ data }: { data: Dataset }) {
           <span className={'pill source-pill source-' + availability}>{labels[availability]}</span>
           <div className="source-time"><span>{t('updatedSource')}</span><EventTime value={source.last_success_at} /></div>
           <details className="source-details"><summary>{text('Detaily', 'Details')}</summary>
+            {source.data_updated_at && <p>{text('Nejnovější verze záznamu', 'Latest record version')} · <EventTime value={source.data_updated_at} /></p>}
             <p>{source.usage}</p>
             <p>{source.license ?? text('Licence v registru nespecifikována.', 'No licence specified in the registry.')}</p>
             {!!source.terms_url && <p><SourceLink href={source.terms_url}>{t('sourceTerms')}</SourceLink></p>}

@@ -1,8 +1,9 @@
 import { BarChart3, CalendarRange, History } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
 import { useUi } from '../../components/context'
+import { useGeographicFilter } from '../../hooks/useGeographicFilter'
 import { EventRows } from '../../components/EventRows'
-import { Empty, EventTime, PageHeading, PanelHeading, PeriodSelect, ScopeSelect } from '../../components/Ui'
+import { CountrySelect, Empty, EventTime, PageHeading, PanelHeading, PeriodSelect, ScopeSelect } from '../../components/Ui'
 import { hour, millis, number, scopedEvents } from '../../services/data'
 import type { Dataset } from '../../types/data'
 
@@ -10,9 +11,9 @@ const TrendChart = lazy(() => import('../core/TrendChart').then(module => ({ def
 
 export function Trends({ data }: { data: Dataset }) {
   const { locale, preferences, t, text } = useUi()
-  const [scope, setScope] = useState(preferences.scope)
+  const area = useGeographicFilter(preferences.scope)
   const [period, setPeriod] = useState<number>(preferences.period)
-  const events = scopedEvents(data, scope, preferences)
+  const events = scopedEvents(data, area.scope, preferences).filter(event => area.matches(event.country))
   const reference = millis(data.statistics.as_of)
   const span = period * 24 * hour
   const between = (start: number, end: number) => events.filter(event => {
@@ -39,7 +40,8 @@ export function Trends({ data }: { data: Dataset }) {
       'Record counts depend on source selection, availability, and collection history.',
     )} />
     <div className="panel filter-panel filter-controls">
-      <ScopeSelect value={scope} onChange={setScope} />
+      <ScopeSelect value={area.scope} onChange={area.changeScope} />
+      <CountrySelect records={data.events} value={area.country} onChange={area.changeCountry} />
       <PeriodSelect value={period} all={false} onChange={setPeriod} />
     </div>
     <section className="panel">

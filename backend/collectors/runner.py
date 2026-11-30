@@ -1,8 +1,10 @@
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Callable
 
 from backend.collectors.feeds import parse_gdacs, parse_rss, parse_usgs
 from backend.collectors.http import CollectionError, CollectorClient, Download
+from backend.collectors.traffic import parse_srti
 from backend.collectors.weather import latest_cap_url, parse_bulletin, parse_meteoalarm
 from backend.validators.models import Model, Observation, PublicSource, Source, Utc
 
@@ -23,7 +25,7 @@ class SourceCache(Model):
 
 
 def collect(
-    source: Source, client: CollectorClient, cache: SourceCache, now: datetime, orp: dict, iso_codes: dict,
+    source: Source, client: CollectorClient, cache: SourceCache, now: datetime, orp: dict, iso_codes: dict, map_dir: Path,
 ) -> tuple[list[Observation] | None, SourceCache]:
     if source.endpoint is None:
         raise CollectionError("Source has no data endpoint")
@@ -65,11 +67,16 @@ def collect(
         "gdacs-rss": lambda body: parse_gdacs(body, source, iso_codes),
         "meteoalarm-atom": lambda body: parse_meteoalarm(body, source),
         "rss": lambda body: parse_rss(body, source),
+        "srti-turtle": lambda body: parse_srti(body, source, map_dir),
         "usgs-geojson": lambda body: parse_usgs(body, source),
     }
     if source.method not in parsers:
         raise CollectionError("Connector has no automated parser")
-    return parsers[source.method](source_document.body), cache
+    records = parsers[source.method](source_document.body)
+    if source.method == "srti-turtle":
+        dates = [record.source_updated_at or record.article.published_at for record in records]
+        cache.last_document_at = max((date for date in dates if date and date <= now + timedelta(minutes=5)), default=None)
+    return records, cache
 
 
 def is_warning_source(source: Source | PublicSource) -> bool:

@@ -8,8 +8,9 @@ from pydantic import ValidationError
 from backend.collectors.feeds import parse_gdacs, parse_rss
 from backend.collectors.http import CollectionError, CollectorClient, allow_url
 from backend.collectors.parsing import safe_xml
+from backend.collectors.traffic import parse_srti
 from backend.collectors.weather import latest_cap_url, parse_cap, parse_meteoalarm
-from backend.configuration import load_configuration
+from backend.configuration import ROOT, load_configuration
 from backend.intelligence.ai import BoundedAI
 from backend.pipeline import State, produce
 from backend.processors.events import StoredObservation, assemble_events, category_for, is_active, verify
@@ -165,18 +166,22 @@ def test_collection_keeps_last_good_records_on_source_failure_and_uses_etag(monk
             if request.headers.get("if-none-match") == '"test-fixture"':
                 return httpx.Response(304)
             return httpx.Response(200, content=fixture("rss.xml"), headers={"etag": '"test-fixture"'})
+        if request.url.host == "lod.tamtamresearch.com":
+            if request.headers.get("if-none-match") == '"datex-fixture"':
+                return httpx.Response(304)
+            return httpx.Response(200, content=fixture("srti.ttl"), headers={"etag": '"datex-fixture"'})
         return httpx.Response(200, content=fixture("meteoalarm.xml"))
 
     transport = httpx.MockTransport(reply)
     first = produce(state, NOW, transport=transport)
-    assert first.status.healthy_connectors == 4
+    assert first.status.healthy_connectors == 5
     assert any(is_active(alert, NOW) for alert in first.alerts)
     error = True
     second = produce(state, NOW + timedelta(minutes=31), transport=transport)
-    assert second.status.healthy_connectors == 3
-    assert second.status.metrics.not_modified == 1
-    assert second.statistics.coverage_daily[-1].healthy == 3
-    assert second.statistics.windows[0].by_region["CZ020"] == 1
+    assert second.status.healthy_connectors == 4
+    assert second.status.metrics.not_modified == 2
+    assert second.statistics.coverage_daily[-1].healthy == 4
+    assert second.statistics.windows[0].by_region["CZ020"] == 2
     gdacs_status = next(source for source in second.sources if source.id == "gdacs")
     assert gdacs_status.last_success_at == NOW
     assert gdacs_status.availability == "stale"
@@ -189,6 +194,25 @@ def test_collection_keeps_last_good_records_on_source_failure_and_uses_etag(monk
     with pytest.raises(ValidationError):
         export_snapshot(broken, SETTINGS, tmp_path, "https://example.org/stratgrid/")
     assert target.read_bytes() == accepted
+    third = produce(state, NOW + timedelta(hours=4), transport=transport)
+    traffic = next(source for source in third.sources if source.id == "srti")
+    assert traffic.availability == "stale" and traffic.last_success_at == NOW + timedelta(hours=4)
+    assert traffic.data_updated_at == datetime(2026, 11, 29, 15, 45, tzinfo=UTC)
+    assert any(event.category == "transport" and event.sources[0].source_id == "srti" for event in third.events)
+
+
+def test_srti_uses_latest_version_and_only_exports_administrative_areas():
+    map_dir = ROOT / "frontend/public/maps"
+    closure, maintenance = parse_srti(fixture("srti.ttl"), SOURCE["srti"], map_dir)
+    assert str(closure.article.url).endswith("/2")
+    assert closure.title == "Uzavírka silnice · Hlavní město Praha"
+    assert (closure.region, closure.district, closure.geographic_precision) == ("CZ010", None, "region")
+    assert closure.valid_until == datetime(2026, 11, 29, 18, tzinfo=UTC)
+    assert not closure.authority_confirmed and closure.warning is None and closure.geometry is None
+    assert (maintenance.region, maintenance.geographic_precision) == ("CZ020", "district")
+    assert maintenance.district is not None and maintenance.geometry is None
+    with pytest.raises(CollectionError, match="Invalid SRTI"):
+        parse_srti(b"<not a Turtle payload>", SOURCE["srti"], map_dir)
 
 
 def test_ai_limits_and_rejects_untraceable_or_unstructured_output(monkeypatch):

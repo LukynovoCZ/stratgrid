@@ -1,0 +1,30 @@
+@prefix dtx: <http://cef.uv.es/lodroadtran18/def/transporte/dtx_srti#> .
+@prefix dc: <http://purl.org/dc/terms/> .
+@prefix geo: <http://www.opengis.net/ont/geosparql#> .
+@prefix time: <http://www.w3.org/2006/time#> .
+@prefix sr: <https://lod.tamtamresearch.com/resource/dtx_srti/SituationRecord/> .
+
+<https://lod.tamtamresearch.com/resource/dtx_srti/SituationRecord/00000000-0000-0000-0000-000000000001_RoadOrCarriagewayOrLaneManagement/1>
+  a dtx:RoadOrCarriagewayOrLaneManagement ;
+  dc:isVersionOf sr:00000000-0000-0000-0000-000000000001_RoadOrCarriagewayOrLaneManagement ;
+  dtx:situationRecordCreationTime "2026-11-29T16:15:00+01:00" ;
+  dtx:situationRecordVersionTime "2026-11-29T16:15:00+01:00" ;
+  geo:hasGeometry [ geo:asWKT "POINT(14.42 50.08)" ] .
+
+<https://lod.tamtamresearch.com/resource/dtx_srti/SituationRecord/00000000-0000-0000-0000-000000000001_RoadOrCarriagewayOrLaneManagement/2>
+  a dtx:RoadOrCarriagewayOrLaneManagement ;
+  dc:isVersionOf sr:00000000-0000-0000-0000-000000000001_RoadOrCarriagewayOrLaneManagement ;
+  dtx:hasRoadOrCarriagewayOrLaneManagementType dtx:roadClosed ;
+  dtx:situationRecordCreationTime "2026-11-29T16:15:00+01:00" ;
+  dtx:situationRecordVersionTime "2026-11-29T16:45:00+01:00" ;
+  dtx:hasValidity [ dtx:validityTimeSpecification [
+    time:hasBeginning [ time:inXSDDateTime "2026-11-29T16:15:00+01:00" ] ;
+    time:hasEnd [ time:inXSDDateTime "2026-11-29T19:00:00+01:00" ]
+  ] ] ;
+  geo:hasGeometry [ geo:asWKT "POINT(14.42 50.08)" ] .
+
+<https://lod.tamtamresearch.com/resource/dtx_srti/SituationRecord/00000000-0000-0000-0000-000000000002_MaintenanceWorks/1>
+  a dtx:MaintenanceWorks ;
+  dc:isVersionOf sr:00000000-0000-0000-0000-000000000002_MaintenanceWorks ;
+  dtx:situationRecordCreationTime "2026-11-29T14:00:00+01:00" ;
+  geo:hasGeometry [ geo:asWKT "POINT(14.856 49.781)" ] .

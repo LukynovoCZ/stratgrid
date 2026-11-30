@@ -84,6 +84,36 @@ test('mobile navigation and map filters fit a 390 px viewport', async ({ page })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
 
+test('a specific country combines with area and category filters', async ({ page }) => {
+  const otherCountry = snapshot.events.find(event => event.country && event.country !== 'CZ')?.country
+  expect(otherCountry).toBeTruthy()
+  const expected = snapshot.events.filter(event => event.country === otherCountry)
+  await open(page, '#/archive')
+  await page.getByLabel('Země', { exact: true }).selectOption(otherCountry!)
+  await page.getByLabel('Období', { exact: true }).selectOption('0')
+  await expect(page.getByRole('heading', { name: 'Počet záznamů · ' + expected.length })).toBeVisible()
+  await expect(page.getByLabel('Kraj', { exact: true })).toHaveCount(0)
+  await page.getByLabel('Země', { exact: true }).selectOption('CZ')
+  await page.getByLabel('Kategorie', { exact: true }).selectOption('transport')
+  await expect(page.getByLabel('Okres', { exact: true })).toBeVisible()
+  await page.getByLabel('Zdroj', { exact: true }).selectOption('srti')
+  const traffic = snapshot.events.filter(event => event.country === 'CZ' && event.category === 'transport' &&
+    event.sources.some(source => source.source_id === 'srti'))
+  expect(traffic.length).toBeGreaterThan(0)
+  await expect(page.getByRole('heading', { name: 'Počet záznamů · ' + traffic.length })).toBeVisible()
+  const trafficSource = snapshot.sources.find(source => source.id === 'srti')
+  if (trafficSource?.availability === 'stale' && trafficSource.data_updated_at) {
+    await expect(page.getByRole('status').filter({ hasText: 'Data ŘSD / NDIC jsou neaktuální' })).toBeVisible()
+  }
+  await page.locator('.event-list button.event-title').first().click()
+  await expect(page.getByRole('dialog').locator('.citation-list a').first()).toHaveAttribute('href', /^https:\/\/lod\.tamtamresearch\.com\//)
+  await page.keyboard.press('Escape')
+  await page.getByRole('navigation').getByRole('link', { name: 'Mapa', exact: true }).click()
+  await page.getByLabel('Země', { exact: true }).selectOption(otherCountry!)
+  await page.getByLabel('Období', { exact: true }).selectOption('0')
+  await expect(page.getByRole('heading', { name: 'Záznamy ve vybrané oblasti · ' + expected.length })).toBeVisible()
+})
+
 test('axe finds no WCAG A or AA violations in the dark and light dashboard', async ({ page }) => {
   await open(page)
   await expect(page.locator('.leaflet-overlay-pane path:not([d="M0 0"])').first()).toBeVisible()

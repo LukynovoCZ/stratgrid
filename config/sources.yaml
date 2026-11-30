@@ -317,13 +317,17 @@ sources:
     type: primary
     homepage: https://lod.tamtamresearch.com/docs/guide/quickstart.html
     endpoint: https://lod.tamtamresearch.com/srti/snapshot/
-    method: manual
+    method: srti-turtle
     languages: [cs]
     coverage: [CZ]
+    update_target_minutes: 30
     terms_url: https://data.gov.cz/datov%C3%A1-sada?iri=https://data.gov.cz/zdroj/datov%C3%A9-sady/65993390/1087749998
-    usage: Use region or district aggregation when the adapter is implemented.
+    usage: Open DATEX II notices republished via TamTam Research. Locations are aggregated to administrative areas.
     license: CC BY 4.0
-    connector: candidate
-    source_trust: authoritative
+    connector: enabled
+    source_trust: attributed
     origin_group: ndic
-    endpoint_checked_at: 2026-11-29T18:28:00Z
+    default_category: transport
+    country: CZ
+    allowed_hosts: [lod.tamtamresearch.com]
+    endpoint_checked_at: 2026-11-30T09:28:00Z

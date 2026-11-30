@@ -112,6 +112,7 @@ export interface DataSource {
   endpoint_checked_at: string | null
   availability: Availability
   last_success_at: string | null
+  data_updated_at?: string | null
   last_attempt_at: string | null
   last_error_at: string | null
   last_error: string | null

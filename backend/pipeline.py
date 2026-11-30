@@ -101,7 +101,7 @@ def produce(
                 state.last_attempt_at = attempted_at
                 cache = state.cache.get(source.id, SourceCache())
                 try:
-                    records, new_cache = collect(source, client, cache, now, orp, iso_codes)
+                    records, new_cache = collect(source, client, cache, now, orp, iso_codes, root / "frontend/public/maps")
                     received_at = clock()
                     if records is None:
                         metrics.not_modified += 1
@@ -123,6 +123,8 @@ def produce(
                     state.cache[source.id] = new_cache
                     state_info.last_success_at = received_at
                     state_info.availability = "healthy"
+                    if source.method == "srti-turtle":
+                        state_info.data_updated_at = new_cache.last_document_at
                     state.last_success_at = received_at
                     state.collection_started_at = state.collection_started_at or received_at
                     metrics.successful += 1
@@ -137,6 +139,11 @@ def produce(
                 state_info.availability = "link_only"
             if source.connector == "enabled" and state_info.last_success_at and (
                 now - state_info.last_success_at > timedelta(minutes=settings.stale_after_minutes)
+            ):
+                state_info.availability = "stale"
+            if source.method == "srti-turtle" and state_info.availability == "healthy" and (
+                state_info.data_updated_at is None
+                or now - state_info.data_updated_at > timedelta(minutes=settings.stale_after_minutes)
             ):
                 state_info.availability = "stale"
             state.sources[source.id] = state_info

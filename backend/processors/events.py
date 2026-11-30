@@ -90,7 +90,7 @@ def assemble_events(
             verification_status=verification, verification_reason=reason, sources=articles,
             source_count=len(publisher_ids), independent_source_count=len(origins), relevance=lead.relevance,
             tags=sorted(set(chain.from_iterable(record.tags for record in observations))), official_warning=warning is not None,
-            valid_from=warning.valid_from if warning else None, valid_until=warning.valid_until if warning else None,
+            valid_from=warning.valid_from if warning else lead.valid_from, valid_until=warning.valid_until if warning else lead.valid_until,
         )
         changes = [name for name, value in fields.items() if earlier and getattr(earlier, name) != value]
         if earlier and warning and warning.state_transition_at and earlier.updated_at < warning.state_transition_at <= now:

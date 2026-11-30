@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Added country selection to the archive, news, map, alerts, and trends.
+- Enabled the public ŘSD / NDIC SRTI snapshot with administrative-area aggregation and source-version freshness.
+
 ## 0.1.0 — 2026-11-29
 
 - Added STRATGRID public dashboard, original brand, Czech and English UI, themes, and local preferences.

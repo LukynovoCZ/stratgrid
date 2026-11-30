@@ -6,7 +6,7 @@ GitHub Pages serves static JSON snapshots. Every path is relative to the site ro
 | --- | --- |
 | api/v1/events.json | Array of normalized event records, most recent publication first |
 | api/v1/alerts.json | Array of official warning records, with issuer, publication and validity metadata |
-| api/v1/sources.json | Array of registered source descriptors and latest collection health |
+| api/v1/sources.json | Array of registered source descriptors and latest collection health. For SRTI, data_updated_at records the most recent known source record version. |
 | api/v1/statistics.json | Counts and prior comparisons for 24 h, 7, 30 and 90 days, daily buckets and source coverage history |
 | api/v1/briefing.json | Deterministic daily and weekly documents with section event and article IDs |
 | api/v1/regions.json | Czech NUTS3 catalogue with LAU district IDs |

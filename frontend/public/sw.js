@@ -1,6 +1,6 @@
 const root = new URL(self.registration.scope)
 const prefix = 'stratgrid-shell:' + root.pathname + ':'
-const name = prefix + 'v2'
+const name = prefix + 'v3'
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -9,6 +9,7 @@ self.addEventListener('install', event => {
       './', 'brand/favicon.svg', 'brand/logo.svg', 'brand/logo-light.svg', 'manifest.webmanifest',
       'api/v1/dashboard.json', 'api/v1/configuration.json', 'maps/countries.geojson', 'maps/czech-country.geojson',
       'maps/czech-regions.geojson', 'maps/czech-districts.geojson', 'maps/places.geojson', 'maps/rivers.geojson',
+      'maps/destinations.json',
     ]
     const manifest = await fetch(new URL('precache.json', root), { cache: 'no-cache' })
     if (manifest.ok) offlinePaths.push(...await manifest.json())

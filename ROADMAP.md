@@ -3,6 +3,7 @@
 ## 0.1
 
 - Czech-first core, map, alerts, archive, source registry, status, deterministic briefings, SZS information, local preferences, and static v1 files.
+- The destination map supports city search, manual pin placement, and 150 or 200 km cross-border event filters.
 - Real collection from public CAP, RSS, and Atom connectors.
 - Build, fixture tests, Playwright checks, and Pages workflows.
 

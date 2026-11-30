@@ -1,42 +1,15 @@
 import L, { type LatLngBoundsExpression, type LatLngTuple, type LayerGroup, type Map as LeafletMap } from 'leaflet'
-import type { Feature, FeatureCollection, Geometry, Point } from 'geojson'
+import type { Feature, Geometry, Point } from 'geojson'
 import { ArrowUpRight, Crosshair, Layers, Map as MapIcon, Minus, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useUi } from '../../components/context'
 import { Empty, PanelHeading, ScopeSelect } from '../../components/Ui'
 import { routeLink } from '../../hooks/useRoute'
-import { asset, currentAlert, scopeIncludes } from '../../services/data'
+import { currentAlert, scopeIncludes } from '../../services/data'
 import type { AlertRecord, EventRecord, PublicConfiguration, Scope } from '../../types/data'
+import { getGeometry, type FeatureProperties, type LayersData, type MapData } from './mapData'
+import type { MapCoordinates, MapDestination, RadiusKm } from './nearby'
 import 'leaflet/dist/leaflet.css'
-
-interface FeatureProperties {
-  id?: string
-  code?: string | null
-  name: string
-  country?: string
-  region?: string
-  rank?: number
-  capital?: boolean
-  label?: [number, number]
-}
-
-type MapData = FeatureCollection<Geometry, FeatureProperties>
-type LayerName = 'countries' | 'czech-country' | 'czech-regions' | 'czech-districts' | 'places' | 'rivers'
-type LayersData = Record<LayerName, MapData>
-const sources: LayerName[] = ['countries', 'czech-country', 'czech-regions', 'czech-districts', 'places', 'rivers']
-let geometryRequest: Promise<LayersData> | undefined
-
-function getGeometry() {
-  geometryRequest ??= Promise.all(sources.map(async layer => {
-    const response = await fetch(asset('maps/' + layer + '.geojson'))
-    if (!response.ok) throw new Error('Map layer unavailable')
-    return [layer, await response.json()] as const
-  })).then(entries => Object.fromEntries(entries) as LayersData).catch(error => {
-    geometryRequest = undefined
-    throw error
-  })
-  return geometryRequest
-}
 
 const extents: Record<Scope, LatLngBoundsExpression> = {
   CZ: [[48.51, 12.03], [51.07, 18.90]], SK: [[47.72, 16.82], [49.64, 22.58]],
@@ -106,9 +79,12 @@ function pinData(geometry: LayersData, events: EventRecord[], alerts: AlertRecor
   return result
 }
 
-export function MapPanel({ events, alerts, scope, country, onScope, configuration, full = false, mapLinkQuery }: {
+export function MapPanel({ events, alerts, scope, country, onScope, configuration, full = false, mapLinkQuery,
+  destination, radiusKm, onPick, onGeometry }: {
   events: EventRecord[]; alerts: AlertRecord[]; scope: Scope; onScope: (scope: Scope) => void;
   country?: string; configuration?: PublicConfiguration; full?: boolean; mapLinkQuery?: Record<string, string>;
+  destination?: MapDestination; radiusKm?: RadiusKm; onPick?: (coordinates: MapCoordinates) => void;
+  onGeometry?: (geometry: LayersData) => void;
 }) {
   const { now, preferences, selectEvent, locale, t, text } = useUi()
   const element = useRef<HTMLDivElement>(null)
@@ -125,17 +101,22 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
   const [zoom, setZoom] = useState(6)
   const [cluster, setCluster] = useState<EventRecord[]>([])
   const colors = mapColors[preferences.theme]
-  const isCzech = scope === 'CZ' || country === 'CZ'
-  const countryFeature = !country ? undefined : country === 'CZ'
+  const isCzech = !destination && (scope === 'CZ' || country === 'CZ')
+  const countryFeature = !country || destination ? undefined : country === 'CZ'
     ? geometry?.['czech-country'].features[0]
     : geometry?.countries.features.find(feature => feature.properties.code === country)
 
   useEffect(() => {
     let cancelled = false
-    void getGeometry().then(result => { if (!cancelled) { setGeometry(result); setMapFailed(false) } })
+    void getGeometry().then(result => {
+      if (cancelled) return
+      setGeometry(result)
+      setMapFailed(false)
+      onGeometry?.(result)
+    })
       .catch(() => { if (!cancelled) setMapFailed(true) })
     return () => { cancelled = true }
-  }, [retry])
+  }, [retry, onGeometry])
 
   useEffect(() => {
     if (!element.current) return
@@ -161,13 +142,48 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
     const instance = map.current
     if (!instance) return
     const padding = instance.getSize().x < 550 ? 18 : 31
-    const bounds = countryFeature ? L.geoJSON(countryFeature).getBounds() : null
+    const bounds = destination && radiusKm ? L.latLng(destination.coordinates).toBounds(radiusKm * 2000) :
+      countryFeature ? L.geoJSON(countryFeature).getBounds() : null
     instance.fitBounds(bounds?.isValid() ? bounds : extents[scope], { padding: [padding, padding], animate: false, maxZoom: 8 })
     setZoom(instance.getZoom())
     setCluster([])
   }
 
-  useEffect(fit, [scope, full, countryFeature])
+  useEffect(fit, [scope, full, countryFeature, destination, radiusKm])
+
+  useEffect(() => {
+    const instance = map.current
+    if (!instance || !onPick) return
+    const place = (location: L.LatLng) => {
+      const { lat, lng } = location.wrap()
+      onPick([lat, lng])
+    }
+    const click = (event: L.LeafletMouseEvent) => place(event.latlng)
+    const key = (event: KeyboardEvent) => {
+      if (event.key === 'Enter' && event.target === instance.getContainer()) place(instance.getCenter())
+    }
+    instance.on('click', click)
+    instance.getContainer().addEventListener('keydown', key)
+    setCluster([])
+    return () => {
+      instance.off('click', click)
+      instance.getContainer().removeEventListener('keydown', key)
+    }
+  }, [onPick])
+
+  useEffect(() => {
+    const instance = map.current
+    if (!instance || !destination || !radiusKm) return
+    const group = L.layerGroup().addTo(instance)
+    const color = preferences.theme === 'dark' ? '#85d8ed' : '#067087'
+    L.circle(destination.coordinates, { radius: radiusKm * 1000, color, weight: 2,
+      fillColor: color, fillOpacity: 0.12, interactive: false, className: 'map-radius-circle' }).addTo(group)
+    L.marker(destination.coordinates, {
+      icon: L.divIcon({ className: 'map-destination-icon', iconAnchor: [10, 23], iconSize: [20, 23] }),
+      zIndexOffset: 1000, interactive: false, keyboard: false,
+    }).addTo(group)
+    return () => { group.remove() }
+  }, [destination, radiusKm, preferences.theme])
 
   useEffect(() => {
     const instance = map.current
@@ -201,8 +217,8 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
       const context = new Set(['DE', 'PL', 'AT', 'SK'])
       for (const feature of geometry.countries.features) {
         const { code, name, label } = feature.properties
-        if (!label || (scope !== 'WORLD' && !scopeIncludes(scope, code ?? null) && !context.has(code ?? ''))) continue
-        if ((scope === 'WORLD' && !country) || (isCzech && zoom <= 5.5)) continue
+        if (!label || (!destination && scope !== 'WORLD' && !scopeIncludes(scope, code ?? null) && !context.has(code ?? ''))) continue
+        if ((!destination && scope === 'WORLD' && !country) || (isCzech && zoom <= 5.5)) continue
         if (isCzech && code === 'CZ') continue
         addLabel(group, label, code ? new Intl.DisplayNames([locale], { type: 'region' }).of(code) ?? name : name,
           'carto-country')
@@ -219,10 +235,11 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
       }
     }
     return () => { group.remove() }
-  }, [geometry, colors, scope, country, isCzech, districts, osm, zoom, locale])
+  }, [geometry, colors, scope, country, isCzech, districts, osm, zoom, locale, destination])
 
-  const pins = useMemo(() => geometry ? pinData(geometry, events, alerts, scope, now, warningLayer, reportLayer, regional && isCzech) : [],
-    [geometry, events, alerts, scope, now, warningLayer, reportLayer, regional, isCzech])
+  const pins = useMemo(() => geometry ? pinData(geometry, events, alerts, destination ? 'WORLD' : scope,
+    now, warningLayer, reportLayer, regional && isCzech) : [],
+    [geometry, events, alerts, scope, now, warningLayer, reportLayer, regional, isCzech, destination])
   const pinnedEvents = useMemo(() => [...new Map(pins.map(pin => [pin.event.event_id, pin.event])).values()], [pins])
 
   useEffect(() => {
@@ -269,9 +286,9 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
 
   return <section className={'panel map-panel' + (full ? ' map-full' : '')}>
     <PanelHeading title={t('mapTitle')} icon={<MapIcon size={18} />} action={full
-      ? <ScopeSelect value={scope} onChange={onScope} label={t('defaultMap')} />
+      ? !destination && <ScopeSelect value={scope} onChange={onScope} label={t('defaultMap')} />
       : <a href={routeLink('map', mapLinkQuery ?? { scope })} className="icon-button panel-icon" aria-label={t('mapView')} title={t('mapView')}><ArrowUpRight size={19} /></a>} />
-    <div className={'map-frame' + (osm && preferences.theme === 'dark' ? ' map-tiles-dark' : '')}>
+    <div className={'map-frame' + (osm && preferences.theme === 'dark' ? ' map-tiles-dark' : '') + (onPick ? ' map-selecting' : '')}>
       <div className="interactive-map" ref={element} role="region" aria-label={t('mapTitle')} />
       <div className="map-grid" aria-hidden="true" />
       {mapFailed && <div className="map-overlay"><Empty action={<button className="button" onClick={() => setRetry(value => value + 1)}>{t('retry')}</button>}>

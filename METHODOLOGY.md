@@ -39,6 +39,8 @@ An official warning is active inside the interval from valid_from inclusive to v
 
 České boundaries come from RÚIAN. ČHMÚ CISORP codes use the verified ČSÚ crosswalk. Known district boundaries take priority when marking affected areas. A shaded district means the notice covers at least one participating area there. Natural-hazard coordinates or estimated locations stay attributed to their feed. Security incident records use public administrative areas and contain no exact incident coordinates. [Geodata](data/geo/README.md)
 
+The map pin uses straight-line distance and includes countries whose published boundaries intersect the radius. It matches located reports by distance and Czech administrative reports by area intersection. Country-only records and records without usable position or boundaries stay outside radius results. City lookup and pin placement run locally in the browser. [Geodata](data/geo/README.md)
+
 ## Review and statistics
 
 A reviewer can add a short original factual summary and exact official permalink to config/editorial.json. Use a real publication timestamp when one is disclosed. Ignore irrelevant personal, operational, and identifying information from the original article. In the live browser, users can inspect the primary report and its publication metadata.

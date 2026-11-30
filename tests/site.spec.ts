@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import type { Dataset } from '../frontend/src/types/data'
+import type { Dataset, EventRecord } from '../frontend/src/types/data'
 
 const snapshot: Dataset = JSON.parse(readFileSync('dist/api/v1/dashboard.json', 'utf8'))
 
@@ -116,6 +116,61 @@ test('a specific country combines with area and category filters', async ({ page
   await expect(page.getByRole('heading', { name: 'Záznamy ve vybrané oblasti · ' + expected.length })).toBeVisible()
 })
 
+test('destination search and manual pins include both sides of the Polish–German border', async ({ page }) => {
+  const pointEvent = (id: string, title: string, country: string, coordinates: [number, number] | null): EventRecord => ({
+    ...snapshot.events[0], event_id: id, title, country, region: null, district: null,
+    kind: 'news', official_warning: false, geographic_precision: coordinates ? 'municipality' : 'country',
+    geometry: coordinates ? { type: 'Point', coordinates } : null, published_at: snapshot.status.generated_at,
+    category: 'transport', severity: 'MEDIUM',
+  })
+  const events = [
+    pointEvent('near-de', 'Dresden test record', 'DE', [13.73832, 51.05089]),
+    pointEvent('near-pl', 'Wrocław test record', 'PL', [17.03006, 51.10286]),
+    pointEvent('edge-de', 'Berlin test record', 'DE', [13.41053, 52.52437]),
+    pointEvent('far-pl', 'Warsaw test record', 'PL', [21.01178, 52.22977]),
+    pointEvent('unknown-pl', 'Poland test record without a location', 'PL', null),
+  ]
+  await page.route('**/api/v1/dashboard.json', route => route.fulfill({ json: { ...snapshot, events } }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '#/map?country=PL')
+  await expect(page.getByLabel('Země', { exact: true })).toHaveValue('PL')
+  const city = page.getByRole('searchbox', { name: 'Cílové město' })
+  await city.fill('Zgorzelec')
+  await expect(page.getByRole('button', { name: 'Zgorzelec Polsko' })).toBeVisible()
+  await city.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Záznamy v okolí špendlíku · 2' })).toBeVisible()
+  const countries = page.locator('.map-radius-coverage')
+  await expect(countries.getByText('Polsko', { exact: true })).toBeVisible()
+  await expect(countries.getByText('Německo', { exact: true })).toBeVisible()
+  await expect(countries.getByText('Česko', { exact: true })).toBeVisible()
+  const rows = page.locator('.event-list')
+  await expect(rows.getByText('Dresden test record')).toBeVisible()
+  await expect(rows.getByText('Wrocław test record')).toBeVisible()
+  await expect(rows.getByText('Berlin test record')).toHaveCount(0)
+  await expect(page.locator('.map-radius-circle')).toBeVisible()
+  await expect(page.locator('.map-destination-icon')).toBeVisible()
+  await page.getByLabel('Poloměr').selectOption('200')
+  await expect(rows.getByText('Berlin test record')).toBeVisible()
+  await expect(rows.getByText('Warsaw test record')).toHaveCount(0)
+  await expect(rows.getByText('Poland test record without a location')).toHaveCount(0)
+  await page.getByLabel('Kategorie', { exact: true }).selectOption('weather-warnings')
+  await expect(page.getByRole('heading', { name: 'Záznamy v okolí špendlíku · 0' })).toBeVisible()
+  await page.getByLabel('Kategorie', { exact: true }).selectOption('')
+  await page.getByRole('button', { name: 'Zapíchnout špendlík' }).click()
+  const map = page.getByRole('region', { name: 'Situační mapa' })
+  const bounds = await map.boundingBox()
+  expect(bounds).not.toBeNull()
+  await map.click({ position: { x: bounds!.width / 2, y: bounds!.height / 2 } })
+  await expect(page.getByText(/Bod z mapy · 200 km/)).toBeVisible()
+  await expect(countries.getByText('Německo', { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await page.getByRole('button', { name: 'Odebrat špendlík' }).click()
+  await expect(page.getByLabel('Země', { exact: true })).toHaveValue('PL')
+  await expect(page.locator('.map-radius-circle')).toHaveCount(0)
+  await city.fill('Zhorelec')
+  await expect(page.getByRole('button', { name: 'Görlitz Německo' })).toBeVisible()
+})
+
 test('axe finds no WCAG A or AA violations in the dark and light dashboard', async ({ page }) => {
   await open(page)
   await expect(page.locator('.leaflet-overlay-pane path:not([d="M0 0"])').first()).toBeVisible()
@@ -136,5 +191,9 @@ test.describe('PWA', () => {
     await page.reload()
     await expect(page.getByRole('heading', { name: 'Situační přehled' })).toBeVisible()
     await expect(page.locator('.leaflet-overlay-pane path:not([d="M0 0"])').first()).toBeVisible()
+    await page.goto('./#/map')
+    await page.getByRole('searchbox', { name: 'Cílové město' }).fill('Zgorzelec')
+    await page.getByRole('button', { name: 'Zgorzelec Polsko' }).click()
+    await expect(page.locator('.map-radius-coverage').getByText('Německo', { exact: true })).toBeVisible()
   })
 })

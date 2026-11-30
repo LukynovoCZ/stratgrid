@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added a map pin and local destination search for cross-border views within 150 or 200 km.
 - Added country selection to the archive, news, map, alerts, and trends.
 - Enabled the public ŘSD / NDIC SRTI snapshot with administrative-area aggregation and source-version freshness.
 

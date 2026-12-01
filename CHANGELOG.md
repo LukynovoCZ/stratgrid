@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Grouped closely matching incident reports with documented time and location while keeping their citations and verification separate.
+- Linked the official SZS accreditation register and public preparedness guides by scenario.
+- Clarified SRTI snapshot freshness and linked to the Czech Police traffic map for current information.
 - Added a map pin and local destination search for cross-border views within 150 or 200 km.
 - Added country selection to the archive, news, map, alerts, and trends.
 - Enabled the public ŘSD / NDIC SRTI snapshot with administrative-area aggregation and source-version freshness.

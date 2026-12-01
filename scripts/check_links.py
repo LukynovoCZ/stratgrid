@@ -13,7 +13,17 @@ COMMON = [
     "https://e-sbirka.gov.cz/sb/2021/14",
     "https://e-sbirka.gov.cz/sb/2021/255",
     "https://mv.gov.cz/zakon-o-nakladani-se-zbranemi-v-nekt-pripadech-ovlivnujicich-vnitrni-poradek-nebo-bezpecnost-cr",
+    "https://mv.gov.cz/documents/seznamakreditovanychosobdlezakonac14-2021k27-02-2025?disposition=attachment",
+    "https://policie.gov.cz/dopravni-informace/",
     "https://www.72h.gov.cz/",
+    "https://www.72h.gov.cz/cs/nouzove-zasoby",
+    "https://www.72h.gov.cz/cs/bez-elektriny",
+    "https://www.72h.gov.cz/cs/evakuace",
+    "https://www.72h.gov.cz/cs/prvni-pomoc",
+    "https://www.72h.gov.cz/en/emergency-supplies",
+    "https://www.72h.gov.cz/en/power-outage",
+    "https://www.72h.gov.cz/en/evacuation",
+    "https://www.72h.gov.cz/en/first-aid",
 ]
 
 

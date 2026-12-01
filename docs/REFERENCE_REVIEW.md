@@ -30,6 +30,10 @@ GDACS displays recent hazards on a map and groups reports by hazard type. Its pu
 
 GDACS focuses on major hazards and possible need for international assistance. Some estimates are automatic and issued before expert review. Its terms describe timing, coverage and validation limitations and explain the role of competent national and local authorities. STRATGRID can label these records as GDACS estimates with a link to the original record and reserve its official-warning view for communications from the issuing authority. A change history should retain the provider's revision time when available. [GDACS terms](https://www.gdacs.org/About/termofuse.aspx), [GDACS disclaimer](https://data.gdacs.org/About/termofuse.aspx)
 
+## Aplikace Maják
+
+Reviewed 1 December 2026. Maják organizes public-facing advice by scenario, provides a region-based help directory, and offers regional warnings. STRATGRID uses scenario-based links to the official 72 Hours guides and can connect public warnings with the relevant guidance. The existing destination pin and area views provide a place to offer opt-in regional notifications in a later release. Maják's SOS messaging and background location sharing depend on a different operational and privacy model. [Aplikace Maják](https://majak.app/) · [72 Hours](https://www.72h.gov.cz/cs)
+
 ## Integration and institutional references
 
 - The GDACS API quick start requests attribution to Global Disaster Awareness and Coordination System, GDACS. The source register should record this wording and the applicable disclaimer. [API quick start](https://www.gdacs.org/Documents/2025/GDACS_API_quickstart_v2.pdf), [terms](https://www.gdacs.org/About/termofuse.aspx)

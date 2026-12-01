@@ -118,6 +118,65 @@ def test_dedup_independence_and_verification_model():
     assert events[0].source_count == 2 and events[0].independent_source_count == 2
 
 
+def test_grouped_reports_keep_original_id_and_authoritative_evidence():
+    original, = parse_rss(fixture("rss.xml"), SOURCE["nukib"])
+    original.category = "emergencies"
+    original.subcategory = None
+    original.title = "Hasiči zasahovali u požáru rodinného domu v Dolních Kounicích"
+    original.summary = "Požár potvrdil HZS."
+    original.article.published_at = NOW
+    original.occurred_at = NOW - timedelta(hours=2)
+    original.region, original.district = "CZ064", "CZ0643"
+
+    def report(key, **overrides):
+        evidence = original.model_copy(deep=True)
+        evidence.article.article_id = key
+        evidence.article.source_id = "other"
+        evidence.article.url = f"https://example.org/{key}"
+        evidence.article.origin_group = "other-origin"
+        evidence.article.published_at = NOW + timedelta(hours=3)
+        evidence.event_key = key
+        evidence.title += " v sobotu"
+        evidence.summary = "Redakční souhrn dalších tvrzení."
+        evidence.kind = "news"
+        evidence.authority_confirmed = False
+        for field, value in overrides.items():
+            setattr(evidence, field, value)
+        return evidence
+
+    source = StoredObservation(record=original, first_seen=NOW, last_seen=NOW)
+    old, = assemble_events([source], CATEGORIES, {}, NOW)[0]
+    same = report("same-incident")
+    another_district = report("other-district", district="CZ0642")
+    another_time = report("other-time", occurred_at=NOW)
+    another_number = report("other-number", title=original.title + " číslo 19")
+    uncertain = report("no-location", region=None, district=None)
+    expired = report("later-article", title=original.title)
+    expired.article.published_at = NOW + timedelta(days=2)
+    later = NOW + timedelta(days=2)
+    records = [source, *(StoredObservation(record=item, first_seen=later, last_seen=later) for item in
+                         (same, another_district, another_time, another_number, uncertain, expired))]
+
+    events, alerts = assemble_events(records, CATEGORIES, {old.event_id: old}, later)
+
+    assert len(events) == 6 and not alerts
+    combined = next(event for event in events if event.event_id == old.event_id)
+    assert {article.article_id for article in combined.sources} == {original.article.article_id, "same-incident"}
+    assert combined.verification_status == Verification.OFFICIAL and combined.summary == original.summary
+    assert combined.first_seen_at == NOW and "sources" in combined.revision_history[-1].fields
+    again, _ = assemble_events(list(reversed(records)), CATEGORIES, {event.event_id: event for event in events}, later)
+    assert again == events
+
+    many = [StoredObservation(record=report(f"followup-{index}"), first_seen=later, last_seen=later) for index in range(12)]
+    consolidated, = assemble_events([source, *many], CATEGORIES, {old.event_id: old}, later)[0]
+    assert len(consolidated.sources) == 13
+    assert original.article in consolidated.sources
+
+    original.authority_confirmed = False
+    unconfirmed, = assemble_events(records[:2], CATEGORIES, {}, later)[0]
+    assert unconfirmed.verification_status == Verification.UNVERIFIED
+
+
 def test_no_untrusted_route_or_xml_entity_processing():
     with pytest.raises(CollectionError, match="configured HTTPS"):
         allow_url("https://localhost/feed", ["localhost"])

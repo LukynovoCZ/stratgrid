@@ -1,11 +1,16 @@
 from collections import defaultdict
-from datetime import UTC, datetime
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from itertools import chain
+import re
 
-from backend.collectors.parsing import identifier, normalize
+from backend.collectors.parsing import canonical_url, identifier, normalize
 from backend.validators.models import Alert, Category, Event, Model, Observation, Revision, Utc, Verification
 
 OLDEST = datetime.min.replace(tzinfo=UTC)
+REPORT_WINDOW = timedelta(hours=24)
+OCCURRENCE_WINDOW = timedelta(minutes=45)
+TITLE_NOISE = frozenset("and for from the with that this jako ktere kteri nebo podle pri pro jsou mezi nad pod bez se si".split())
 
 
 class StoredObservation(Model):
@@ -47,20 +52,76 @@ def verify(observations: list[Observation]) -> tuple[Verification, str]:
     return Verification.UNKNOWN, "Podklady k ověření nejsou dostupné."
 
 
+@dataclass(frozen=True)
+class ReportSignature:
+    title: tuple[str, ...]
+    words: frozenset[str]
+    numbers: tuple[str, ...]
+    published: datetime
+    occurred: datetime | None
+    subcategory: str | None
+
+    def matches(self, other: "ReportSignature") -> bool:
+        if abs(self.published - other.published) > REPORT_WINDOW or self.numbers != other.numbers:
+            return False
+        if self.subcategory and other.subcategory and self.subcategory != other.subcategory:
+            return False
+        both_dated = self.occurred is not None and other.occurred is not None
+        if both_dated and abs(self.occurred - other.occurred) > OCCURRENCE_WINDOW:
+            return False
+        if self.title == other.title:
+            return True
+        return both_dated and len(self.words & other.words) / len(self.words | other.words) >= 0.78
+
+
+def signature(record: Observation) -> ReportSignature | None:
+    if record.kind not in {"news", "institutional"} or record.warning or record.checked_claim or "srti" in record.tags:
+        return None
+    if record.article.published_at is None or not record.country or not (record.district or record.region and record.occurred_at):
+        return None
+    title = tuple(re.findall(r"[^\W_]+", normalize(record.title)))
+    words = frozenset(word for word in title if len(word) >= 3 and word not in TITLE_NOISE and not word.isdecimal())
+    if len(words) < 5:
+        return None
+    return ReportSignature(title, words, tuple(sorted(re.findall(r"\d+", " ".join(title)))),
+                           record.article.published_at, record.occurred_at, record.subcategory)
+
+
+def group_observations(
+    records: list[StoredObservation], categories: list[Category], previous: dict[str, Event],
+) -> dict[str, list[StoredObservation]]:
+    groups: dict[str, list[StoredObservation]] = defaultdict(list)
+    canonical_index: dict[str, str] = {}
+    key_index: dict[str, str] = {}
+    prior_article_ids = {article.article_id: event.event_id for event in previous.values() for article in event.sources}
+    report_index: dict[tuple[str | None, str | None, str], dict[str, ReportSignature]] = defaultdict(dict)
+    for stored in sorted(records, key=lambda item: (item.first_seen, item.record.article.article_id)):
+        record = stored.record
+        key = identifier("event", record.event_key)
+        if record.warning or record.checked_claim:
+            groups[key].append(stored)
+            continue
+        url = canonical_url(str(record.article.url))
+        existing = prior_article_ids.get(record.article.article_id) or key_index.get(key) or canonical_index.get(url)
+        match = signature(record)
+        if match:
+            bucket = (record.country, record.district or record.region, category_for(record, categories, "internal-security"))
+            candidates = report_index[bucket]
+            if not existing:
+                matches = [event_id for event_id, report in candidates.items() if match.matches(report)]
+                if len(matches) == 1:
+                    existing = matches[0]
+            candidates.setdefault(existing or key, match)
+        event_id = existing or key
+        key_index[key] = canonical_index[url] = event_id
+        groups[event_id].append(stored)
+    return groups
+
+
 def assemble_events(
     records: list[StoredObservation], categories: list[Category], previous: dict[str, Event], now: datetime,
 ) -> tuple[list[Event], list[Alert]]:
-    groups: dict[str, list[StoredObservation]] = defaultdict(list)
-    canonical_index: dict[str, str] = {}
-    prior_article_ids = {article.article_id: event.event_id for event in previous.values() for article in event.sources}
-    for stored in sorted(records, key=lambda item: (item.first_seen, item.record.article.article_id)):
-        observation = stored.record
-        key = identifier("event", observation.event_key)
-        if not observation.warning and not observation.checked_claim:
-            url = str(observation.article.url)
-            key = prior_article_ids.get(observation.article.article_id) or canonical_index.setdefault(url, key)
-            canonical_index[url] = key
-        groups[key].append(stored)
+    groups = group_observations(records, categories, previous)
     events, alerts = [], []
     for key, items in groups.items():
         evidence = sorted(
@@ -71,10 +132,13 @@ def assemble_events(
         )
         observations = [item.record for item in evidence]
         lead = observations[0]
+        if len({record.event_key for record in observations}) > 1 and not any(record.warning or record.checked_claim for record in observations):
+            # A headline match groups coverage. The public title and summary come from the same observation as any official confirmation.
+            lead = next((record for record in observations if record.authority_confirmed and record.position == "supports"), lead)
         warning = lead.warning
         articles = sorted({record.article.article_id: record.article for record in observations}.values(), key=lambda article: (
             article.published_at or OLDEST, article.article_id,
-        ), reverse=True)[:12]
+        ), reverse=True)
         publisher_ids = {article.source_id for article in articles}
         origins = {article.origin_group for article in articles if article.origin_group}
         verification, reason = verify(observations)

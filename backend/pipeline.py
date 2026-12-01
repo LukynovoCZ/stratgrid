@@ -7,6 +7,7 @@ from pathlib import Path
 import httpx
 from pydantic import TypeAdapter, ValidationError
 
+from backend.collectors.accreditation import AccreditationCheck, refresh_accreditation
 from backend.collectors.http import CollectionError, CollectorClient
 from backend.collectors.runner import SourceCache, collect, is_warning_source
 from backend.configuration import ROOT, load_configuration
@@ -26,6 +27,7 @@ class State(Model):
     last_success_at: Utc | None = None
     last_attempt_at: Utc | None = None
     coverage: dict[str, CoveragePoint] = {}
+    accreditation: AccreditationCheck = AccreditationCheck()
 
 
 def read_state(path: Path, root: Path = ROOT) -> State:
@@ -148,6 +150,8 @@ def produce(
                 state_info.availability = "stale"
             state.sources[source.id] = state_info
             public_sources.append(PublicSource(**source.model_dump(), **state_info.model_dump()))
+        if network:
+            state.accreditation = refresh_accreditation(client, state.accreditation, clock(), force=force)
 
     now = clock()
     threshold = now - timedelta(days=settings.archive_days * 2)
@@ -177,6 +181,7 @@ def produce(
         warning_connectors=len(warning_sources),
         healthy_warning_connectors=sum(source.availability == "healthy" for source in warning_sources),
         metrics=metrics,
+        accreditation=state.accreditation.status,
     )
     if state.last_attempt_at and (metrics.attempted or not state.coverage):
         day = state.last_attempt_at.astimezone(PRAGUE).date().isoformat()

@@ -8,6 +8,8 @@ The brief puts Czech and global items on one page. Regional summary cards sit ab
 
 The published edition has a binary confirmation filter and a single editorial update date. These work for browsing a curated brief but convey little about the independence, recency or availability of each input. For STRATGRID, retain the dated history and direct evidence links. Expose source and dataset freshness separately and explain the evaluation of each claim. [Published brief](https://kacu-cz.github.io/info/)
 
+On 1 December 2026 the public brief linked to domestic and international media, including ČT24 and iROZHLAS. STRATGRID uses the direct-link pattern in the Czech, German and European views and attributes newsroom and official reports separately. [Published brief](https://kacu-cz.github.io/info/)
+
 ## KACU-CZ/info repository
 
 The public repository contains one HTML file. The page embeds its data and rendering logic, allowing an editor to publish one small static site by replacing a single file. As volume grows, the same packaging couples review of the data, presentation and application code. The repository listing exposes no license file. STRATGRID can preserve the low-cost publishing model with validated data snapshots, explicit versioning and independently testable modules. [Repository](https://github.com/KACU-CZ/info), [page source](https://github.com/KACU-CZ/info/blob/main/index.html)

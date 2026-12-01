@@ -5,6 +5,13 @@ categories:
     icon: shield
     color: '#79CDE0'
     rules: [veřejný pořádek, vnitřní bezpečnost, crime prevention]
+  - id: violent-crime
+    name: {cs: Násilná kriminalita, en: Violent crime}
+    description: {cs: Veřejně doložené případy násilí podle zdrojů., en: Publicly documented reports of violent incidents.}
+    icon: shield
+    color: '#E8A48B'
+    subcategories: [knife-attack, firearm-attack, other-violent-crime]
+    rules: []
   - id: hybrid-threats
     name: {cs: Hybridní hrozby, en: Hybrid threats}
     description: {cs: Veřejně doložené projevy hybridního působení., en: Publicly documented hybrid activity.}

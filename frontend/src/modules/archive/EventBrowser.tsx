@@ -10,7 +10,7 @@ import { eventInArea, hour, millis, pragueDay, publishedTime, severityIncludes }
 import type { Dataset, EventRecord, Region, Scope, Severity } from '../../types/data'
 
 export const toScope = (raw: string | null, fallback: Scope): Scope =>
-  raw === 'CZ' || raw === 'SK' || raw === 'EU' || raw === 'WORLD' ? raw : fallback
+  raw === 'CZ' || raw === 'DE' || raw === 'SK' || raw === 'EU' || raw === 'WORLD' ? raw : fallback
 
 export function AreaSelects({ regions, region, district, onRegion, onDistrict }: {
   regions: Region[]; region: string; district: string; onRegion: (id: string) => void; onDistrict: (id: string) => void;

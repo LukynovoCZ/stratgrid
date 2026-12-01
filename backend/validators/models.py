@@ -73,6 +73,9 @@ class Category(Model):
     rules: list[str]
 
 
+SourceLanguage = Literal["cs", "de", "en", "pl", "sk", "multiple"]
+
+
 class Source(Model):
     id: Identifier
     name: str
@@ -81,8 +84,9 @@ class Source(Model):
     homepage: HttpUrl
     endpoint: HttpUrl | None = None
     method: Literal["cap-directory", "rss", "gdacs-rss", "meteoalarm-atom", "usgs-geojson", "srti-turtle", "manual"]
-    languages: list[Literal["cs", "en", "sk", "multiple"]]
+    languages: list[SourceLanguage]
     coverage: list[str]
+    monitoring_topics: list[Identifier] = []
     update_target_minutes: int | None = Field(default=None, ge=30)
     terms_url: HttpUrl | None = None
     usage: str
@@ -125,7 +129,7 @@ class SourceArticle(Model):
     title: Title
     published_at: Utc | None
     origin_group: Identifier | None = None
-    source_language: Literal["cs", "en", "sk", "multiple"]
+    source_language: SourceLanguage
     attribution: str | None = None
 
 
@@ -262,6 +266,14 @@ class SourceMetrics(Model):
     published: int = 0
 
 
+class AccreditationStatus(Model):
+    url: HttpUrl | None = None
+    last_attempt_at: Utc | None = None
+    last_checked_at: Utc | None = None
+    change_detected_at: Utc | None = None
+    available: bool = False
+
+
 class Status(Model):
     schema_version: Literal["1.0"] = "1.0"
     generated_at: Utc
@@ -274,6 +286,7 @@ class Status(Model):
     warning_connectors: int
     healthy_warning_connectors: int
     metrics: SourceMetrics
+    accreditation: AccreditationStatus | None = None
     risk_assessment: Literal["UNKNOWN"] = "UNKNOWN"
     timezone: Literal["Europe/Prague"] = "Europe/Prague"
 

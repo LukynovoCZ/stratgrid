@@ -148,7 +148,7 @@ export function EventTime({ value, compact = false }: { value: string | null; co
 export function ScopeShortcuts({ value, onChange }: { value: Scope; onChange: (scope: Scope) => void }) {
   const { t } = useUi()
   return <div className="segmented" role="group" aria-label={t('overviewScope')}>
-    {(['CZ', 'SK', 'EU', 'WORLD'] as const).map(scope =>
+    {(Object.keys(scopeLabels) as Scope[]).map(scope =>
       <button type="button" aria-pressed={value === scope} key={scope} onClick={() => onChange(scope)}>{t(scopeLabels[scope])}</button>)}
   </div>
 }

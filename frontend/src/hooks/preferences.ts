@@ -4,7 +4,7 @@ import { severityLevels } from '../types/data'
 
 const storageKey = 'stratgrid.preferences.v1'
 const modules: DashboardModule[] = ['map', 'news', 'brief', 'trend', 'categories', 'changes']
-const scopes: Scope[] = ['CZ', 'SK', 'EU', 'WORLD']
+const scopes: Scope[] = ['CZ', 'DE', 'SK', 'EU', 'WORLD']
 
 export const defaults: Preferences = {
   locale: 'cs', theme: 'dark', scope: 'CZ', mapScope: 'CZ', region: '', district: '',

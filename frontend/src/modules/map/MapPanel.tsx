@@ -13,6 +13,7 @@ import 'leaflet/dist/leaflet.css'
 
 const extents: Record<Scope, LatLngBoundsExpression> = {
   CZ: [[48.51, 12.03], [51.07, 18.90]], SK: [[47.72, 16.82], [49.64, 22.58]],
+  DE: [[47.27, 5.86], [55.06, 15.04]],
   EU: [[34.0, -13], [68.4, 42]], WORLD: [[-54, -166], [80, 166]],
 }
 

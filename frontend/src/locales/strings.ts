@@ -1,5 +1,6 @@
 export const strings = {
   cs: {
+    germany: 'Německo', violentCrime: 'Násilná kriminalita',
     subtitle: 'Strategická bezpečnostní informační platforma',
     slogan: 'Sledovat. Porozumět. Předvídat.',
     overview: 'Přehled', czechia: 'Česká republika', slovakia: 'Slovensko', europe: 'Evropa', world: 'Svět',
@@ -45,6 +46,7 @@ export const strings = {
     inCzechia: 'Česká republika', siteNav: 'Hlavní navigace', skip: 'Přeskočit na hlavní obsah',
   },
   en: {
+    germany: 'Germany', violentCrime: 'Violent crime',
     subtitle: 'Strategic Intelligence Platform',
     slogan: 'Monitor. Understand. Anticipate.',
     overview: 'Overview', czechia: 'Czechia', slovakia: 'Slovakia', europe: 'Europe', world: 'World',

@@ -22,6 +22,18 @@ The upstream NDIC DATEX II service is listed as free under contract and delivers
 
 The registry includes reviewed Czech HZS links and named official and media candidates. The verified ČT24 and iROZHLAS feeds stay link-only pending downstream permission. Public HZS and Police reporting can be linked and summarized through reviewed entries. MZV currently lists no feeds in its main RSS index. e-Sbírka requires registration for REST. [ČT RSS](https://www.ceskatelevize.cz/vse-o-ct/ct-online/rss/), [iROZHLAS terms](https://www.irozhlas.cz/podminky-pouziti), [MZV RSS](https://mzv.gov.cz/jnp/cz/rss.html), [e-Sbírka REST](https://e-sbirka.gov.cz/restful-api)
 
+## Violent crime monitoring
+
+| View | Newsrooms for editorial review | Primary sources for verification |
+| --- | --- | --- |
+| Czechia | ČT24 and iROZHLAS, with regional desks for local reporting | Regional statements from the Czech Police |
+| Germany | ARD tagesschau, with originating stations identified, and MDR for Saxony, Saxony-Anhalt and Thuringia | Berlin Police and Bavarian Police. The Bavarian Schwaben Süd/West feed was accessible on 1 December 2026. |
+| Europe | Reuters Europe, Euronews, and the international desks of ČT24 and iROZHLAS | The competent police, prosecutor, or municipality for the country where the event occurred |
+
+The first release uses manually reviewed links, original short summaries and coarse geography in `config/editorial.json`. RSS and syndication permissions must be checked before enabling automatic ingestion. The evidence includes the source URL and publication time when supplied. Assign the actual evidence origin when known, including an agency or official statement behind a newsroom's republished facts. Leave the origin unknown when it cannot be established. [Czech Police](https://policie.gov.cz/) · [tagesschau RSS terms](https://www.tagesschau.de/infoservices/rssfeeds) · [MDR](https://www.mdr.de/nachrichten) · [Bavarian Police terms](https://www.polizei.bayern.de/wir-ueber-uns/impressum/index.html) · [Reuters Europe](https://www.reuters.com/world/europe/) · [Euronews](https://www.euronews.com/news/europe)
+
+The SZS view checks the public Ministry of the Interior accreditation directory once a day. It retains the last valid directory link on failure, retries after an hour and records detected document or URL changes. The state contains a document hash and timestamps. The PDF and its contents stay with the Ministry. [Ministry publication](https://mv.gov.cz/zakon-o-nakladani-se-zbranemi-v-nekt-pripadech-ovlivnujicich-vnitrni-poradek-nebo-bezpecnost-cr)
+
 Additional viable sources include USGS natural-hazard measurements and ČHMÚ hourly air-quality observations. Their endpoint checks are recorded. USGS collection awaits a policy for overlap with GDACS. Measurements and travel guidance have distinct meanings from active warnings. [USGS GeoJSON](https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php), [ČHMÚ air-quality directory](https://opendata.chmi.cz/air_quality/now/data/)
 
 Before enabling another connector, confirm the endpoint from provider documentation, check the current terms, test a bounded response with a stable user agent, add a local parser fixture, and review factual and personal-data handling. Automated collection respects robots.txt, per-host pacing, timeouts, bounded retries, and response size. Weekly audits classify response codes, with unclear failures left for review.

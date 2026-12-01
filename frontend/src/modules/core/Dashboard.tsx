@@ -1,4 +1,4 @@
-import { Activity, ArrowRight, CalendarDays, CircleHelp, ClipboardList, Database, LineChart, Newspaper, Radar, ShieldAlert } from 'lucide-react'
+import { Activity, ArrowRight, CalendarDays, CircleHelp, ClipboardList, Database, LineChart, Newspaper, Radar, ShieldAlert, TrendingUp } from 'lucide-react'
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { useUi } from '../../components/context'
 import { NewsRows } from '../../components/EventRows'
@@ -6,6 +6,7 @@ import { CategoryIcon, Empty, EventTime, LinkAction, PageHeading, PanelHeading, 
 import { scopeLabels } from '../../config/navigation'
 import { routeLink } from '../../hooks/useRoute'
 import { currentAlert, hour, millis, number, publishedTime, scopedEvents, statusFresh, time } from '../../services/data'
+import { coverageSurges } from '../../services/coverage'
 import type { Dataset, PublicConfiguration, Scope } from '../../types/data'
 
 const MapPanel = lazy(() => import('../map/MapPanel').then(module => ({ default: module.MapPanel })))
@@ -47,6 +48,7 @@ export function Dashboard({ data, configuration, forcedScope }: { data: Dataset;
     millis(right.updated_at) - millis(left.updated_at)).slice(0, 4)
   const mapEvents = events.filter(event => event.official_warning || millis(publishedTime(event)) >= now - preferences.period * 24 * hour)
   const modules = new Set(preferences.modules)
+  const surges = coverageSurges(scopedEvents(data, scope, preferences), now).slice(0, 3)
   const scopeParameters = { scope }
   const quoteDay = time(status.generated_at, locale, { day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -56,7 +58,7 @@ export function Dashboard({ data, configuration, forcedScope }: { data: Dataset;
       action={<ScopeShortcuts value={scope} onChange={next => {
         if (forcedScope && next !== scope) {
           if (next === 'SK') { update({ scope: next }); window.location.hash = routeLink('overview') }
-          else window.location.hash = routeLink(next === 'CZ' ? 'cz' : next === 'EU' ? 'eu' : 'world')
+          else window.location.hash = routeLink(({ CZ: 'cz', DE: 'de', EU: 'eu', WORLD: 'world' } as const)[next])
         } else update({ scope: next })
       }} />} />
     <div className="metrics-grid">
@@ -70,6 +72,14 @@ export function Dashboard({ data, configuration, forcedScope }: { data: Dataset;
       <Metric title={t('situation')} value={status.risk_assessment} description={t('insufficient')}
         icon={<CircleHelp size={18} />} color="neutral" href={routeLink('methods')} />
     </div>
+    {surges.length > 0 && <section className="panel coverage-surge-panel">
+      <PanelHeading title={text('Výrazný nárůst pokrytí', 'Rapid increase in coverage')} icon={<TrendingUp size={18} />} />
+      <ul>{surges.map(({ event, recent, previous }) => <li key={event.event_id}>
+        <button type="button" className="event-title" onClick={() => selectEvent(event)}>{event.title}</button>
+        <span>{text(`Nové nezávislé zdroje za 24 h · ${recent} (předtím ${previous})`,
+          `${recent} new independent origins in 24 h · ${previous} in the preceding window`)}</span>
+      </li>)}</ul>
+    </section>}
     {(modules.has('map') || modules.has('news')) && <div className="overview-grid">
       {modules.has('map') && <Suspense fallback={<section className="panel map-loading"><Empty>{t('loading')}</Empty></section>}>
         <MapPanel events={mapEvents} alerts={scopeAlerts} scope={scope} onScope={next => update({ scope: next })}

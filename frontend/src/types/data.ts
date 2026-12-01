@@ -1,7 +1,7 @@
 export const severityLevels = ['UNKNOWN', 'INFORMATIONAL', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const
 export type Severity = typeof severityLevels[number]
 export type Verification = 'OFFICIAL' | 'CORROBORATED' | 'SINGLE_SOURCE' | 'UNVERIFIED' | 'DISPUTED' | 'REFUTED' | 'UNKNOWN'
-export type Scope = 'CZ' | 'SK' | 'EU' | 'WORLD'
+export type Scope = 'CZ' | 'DE' | 'SK' | 'EU' | 'WORLD'
 export type Locale = 'cs' | 'en'
 export type Theme = 'dark' | 'light'
 export type Precision = 'country' | 'region' | 'district' | 'municipality' | 'estimate' | 'unknown'
@@ -99,6 +99,7 @@ export interface DataSource {
   method: string
   languages: string[]
   coverage: string[]
+  monitoring_topics?: string[]
   update_target_minutes: number | null
   terms_url: string | null
   usage: string
@@ -139,6 +140,13 @@ export interface DataStatus {
   timezone: 'Europe/Prague'
   risk_assessment: 'UNKNOWN'
   metrics: { attempted: number; successful: number; failed: number; not_modified: number; received: number; published: number }
+  accreditation?: {
+    url: string | null
+    last_attempt_at: string | null
+    last_checked_at: string | null
+    change_detected_at: string | null
+    available: boolean
+  } | null
 }
 
 export interface Statistics {

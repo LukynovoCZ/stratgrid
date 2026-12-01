@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added the Germany overview and a Czech, German and European violent crime monitor with source filters.
+- Highlighted rapid growth in independently sourced event coverage across two 24-hour windows.
+- Added daily tracking of the Ministry's accreditation register and legal resources for existing licence holders.
 - Grouped closely matching incident reports with documented time and location while keeping their citations and verification separate.
 - Linked the official SZS accreditation register and public preparedness guides by scenario.
 - Clarified SRTI snapshot freshness and linked to the Czech Police traffic map for current information.

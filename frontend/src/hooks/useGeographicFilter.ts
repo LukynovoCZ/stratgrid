@@ -3,7 +3,7 @@ import { europeanCountries, scopeIncludes } from '../services/data'
 import type { Scope } from '../types/data'
 
 function scopeForCountry(country: string): Scope {
-  if (country === 'CZ' || country === 'SK') return country
+  if (country === 'CZ' || country === 'DE' || country === 'SK') return country
   return europeanCountries.has(country) ? 'EU' : 'WORLD'
 }
 

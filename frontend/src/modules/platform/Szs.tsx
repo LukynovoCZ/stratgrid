@@ -1,7 +1,8 @@
 import { BadgeCheck, BookOpen, ExternalLink, Landmark, Scale } from 'lucide-react'
 import { useUi } from '../../components/context'
 import { EventRows } from '../../components/EventRows'
-import { Empty, PageHeading, PanelHeading, SourceLink } from '../../components/Ui'
+import { Empty, EventTime, PageHeading, PanelHeading, SourceLink } from '../../components/Ui'
+import { hour, httpsLink, millis } from '../../services/data'
 import type { Dataset } from '../../types/data'
 
 const ministry = 'https://mv.gov.cz/zakon-o-nakladani-se-zbranemi-v-nekt-pripadech-ovlivnujicich-vnitrni-poradek-nebo-bezpecnost-cr'
@@ -27,8 +28,17 @@ const preparedness = [
   { cs: ['První pomoc', 'cs/prvni-pomoc'], en: ['First aid', 'en/first-aid'] },
 ] as const
 
+const legalResources = [
+  ['https://archiv.mv.gov.cz/soubor/zbrojni-prukaz-po-1-lednu-2026.aspx', 'Ministerstvo vnitra · přechod na zbrojní oprávnění a lhůty', 'Ministry of the Interior · transition and deadlines'],
+  ['https://e-sbirka.gov.cz/sb/2024/90', 'e-Sbírka · zákon č. 90/2024 Sb.', 'Official collection · Act No. 90/2024'],
+  ['https://gunlex.cz/o-lex/kdo-jsme', 'LEX · informace o spolku', 'LEX · association overview'],
+  ['https://ligalibe.cz/o-nas/o-organizaci/', 'LIGA LIBE · informace o spolku', 'LIGA LIBE · association overview'],
+] as const
+
 export function Szs({ data }: { data: Dataset }) {
-  const { locale, t, text } = useUi()
+  const { locale, now, t, text } = useUi()
+  const register = data.status.accreditation
+  const freshRegister = register?.available && now - millis(register.last_checked_at) <= 30 * hour
   const news = data.events.filter(event => event.category === 'state-reserves' || event.category === 'legislation')
   return <>
     <PageHeading title={text('Stanovené zálohy státu', 'Designated state reserves')} description={text(
@@ -36,11 +46,33 @@ export function Szs({ data }: { data: Dataset }) {
       'Public overview of legal texts, institutional information, and accreditation.',
     )} />
     <div className="resource-grid">{resources.map(({ icon: Icon, href, cs, en, desc }) =>
-      <a key={href} className="panel resource-card" href={href} target="_blank" rel="noopener noreferrer">
+      <a key={href} className="panel resource-card" href={httpsLink(href === accreditationList ? register?.url ?? href : href)}
+        target="_blank" rel="noopener noreferrer">
         <span className="metric-icon"><Icon size={20} /></span>
         <div><h2>{text(cs, en)}</h2><p>{desc[locale === 'cs' ? 0 : 1]}</p></div>
         <ExternalLink size={16} aria-hidden="true" />
       </a>)}</div>
+    <section className="panel prose-panel page-section">
+      <PanelHeading title={text('Stav seznamu akreditací', 'Accreditation register status')} icon={<BadgeCheck size={18} />} />
+      <div>
+        <p>{text('Automatická kontrola oficiálního dokumentu Ministerstva vnitra jednou denně.',
+          'The official Ministry of the Interior document is checked automatically once a day.')}</p>
+        {register?.last_checked_at && <p>{text('Naposledy ověřeno', 'Last checked')} · <EventTime value={register.last_checked_at} /></p>}
+        {register?.change_detected_at && <p>{text('Změna dokumentu zjištěna', 'Document change detected')} · <EventTime value={register.change_detected_at} /></p>}
+        {!freshRegister && <p>{text('Aktuálnost seznamu ověř přímo u ministerstva.', 'Check the Ministry site for the latest register.')}</p>}
+        <SourceLink href={ministry}>{text('Seznam na webu Ministerstva vnitra', 'Register on the Ministry website')}</SourceLink>
+      </div>
+    </section>
+    <section className="panel prose-panel page-section">
+      <PanelHeading title={text('Právní informace pro držitele zbrojního oprávnění', 'Legal information for existing licence holders')}
+        icon={<Scale size={18} />} />
+      <div>
+        <p>{text('Úřední informace k přechodu na elektronické oprávnění a lhůtám doplňují odkazy na dva oborové spolky.',
+          'Official guidance on the transition to electronic licences and deadlines is listed alongside two associations.')}</p>
+        <ul className="legal-resource-links">{legalResources.map(([url, cs, en]) =>
+          <li key={url}><SourceLink href={url}>{text(cs, en)}</SourceLink></li>)}</ul>
+      </div>
+    </section>
     <section className="panel page-section">
       <PanelHeading title={text('Legislativa a aktuality', 'Legislation and updates')} icon={<Scale size={18} />} />
       {news.length ? <EventRows data={data} events={news} /> : <Empty>{text(

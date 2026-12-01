@@ -5,6 +5,8 @@
 - Czech-first core, map, alerts, archive, source registry, status, deterministic briefings, SZS information, local preferences, and static v1 files.
 - The destination map supports city search, manual pin placement, and 150 or 200 km cross-border event filters.
 - The pipeline groups closely matching reports with documented time and geography while preserving individual citations.
+- The dashboard includes Germany and highlights short-term gains in independent coverage. The violent crime monitor has Czech, German and European views, with links to reviewed sources.
+- The SZS module checks the public accreditation register daily and links to legal resources for existing licence holders.
 - Real collection from public CAP, RSS, and Atom connectors.
 - Build, fixture tests, Playwright checks, and Pages workflows.
 

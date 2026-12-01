@@ -5,6 +5,7 @@ import httpx
 import pytest
 from pydantic import ValidationError
 
+from backend.collectors.accreditation import AccreditationCheck, MINISTRY, refresh_accreditation, register_url
 from backend.collectors.feeds import parse_gdacs, parse_rss
 from backend.collectors.http import CollectionError, CollectorClient, allow_url
 from backend.collectors.parsing import safe_xml
@@ -184,6 +185,60 @@ def test_no_untrusted_route_or_xml_entity_processing():
         allow_url("https://public.example@127.0.0.1/feed", ["127.0.0.1"])
     with pytest.raises(CollectionError, match="XML"):
         safe_xml(b'<!DOCTYPE root [<!ENTITY q SYSTEM "file:///fixture">]><root>&q;</root>')
+
+
+def test_official_accreditation_refresh_tracks_document_changes_and_keeps_last_link(monkeypatch):
+    monkeypatch.setattr("backend.collectors.http.sleep", lambda _: None)
+    publication = "/documents/current-register?disposition=attachment"
+    content = b"%PDF-1.7 specimen A"
+    replies = []
+
+    def reply(request):
+        replies.append(request.url.path)
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        if str(request.url) == MINISTRY:
+            return httpx.Response(200, text=f'<a href="{publication}">Přehled držitelů akreditací</a>')
+        if content is None:
+            return httpx.Response(404)
+        return httpx.Response(200, content=content)
+
+    with httpx.Client(transport=httpx.MockTransport(reply)) as http:
+        client = CollectorClient(SETTINGS.network, http)
+        first = refresh_accreditation(client, AccreditationCheck(), NOW)
+        assert first.status.available and first.status.last_checked_at == NOW
+        assert first.status.change_detected_at is None
+        assert refresh_accreditation(client, first, NOW + timedelta(hours=12)) == first
+        assert len(replies) == 3
+
+        content = b"%PDF-1.7 specimen B"
+        changed = refresh_accreditation(client, first, NOW + timedelta(days=1))
+        assert changed.status.change_detected_at == NOW + timedelta(days=1)
+        publication = "/documents/new-register"
+        moved = refresh_accreditation(client, changed, NOW + timedelta(days=2))
+        assert str(moved.status.url).endswith(publication)
+        assert moved.status.change_detected_at == NOW + timedelta(days=2)
+
+        content = None
+        outage = refresh_accreditation(client, moved, NOW + timedelta(days=3))
+        assert not outage.status.available
+        assert outage.status.url == moved.status.url and outage.status.last_checked_at == moved.status.last_checked_at
+
+    with pytest.raises(CollectionError, match="HTTPS hosts"):
+        register_url('<a href="https://example.org/list">Přehled držitelů akreditací</a>'.encode(), MINISTRY)
+
+
+def test_reviewed_crime_cases_preserve_country_and_source_independence():
+    snapshot = produce(State(), NOW + timedelta(days=1), network=False)
+    cases = [event for event in snapshot.events if event.category == "violent-crime"]
+    assert {event.country for event in cases} == {"CZ", "DE", "PL"}
+    assert all(event.geometry is None for event in cases)
+    berlin, = (event for event in cases if event.country == "DE" and event.subcategory == "firearm-attack")
+    assert berlin.source_count == 2 and berlin.independent_source_count == 1
+    assert berlin.verification_status == Verification.OFFICIAL
+    assert {article.source_id for article in berlin.sources} == {"tagesschau", "berlin-police"}
+    pardubice, = (event for event in cases if event.kind == "news" and event.country == "CZ")
+    assert pardubice.verification_status == Verification.SINGLE_SOURCE
 
 
 def test_fetch_checks_robots_redirect_and_byte_limit(monkeypatch):

@@ -9,10 +9,12 @@ export const navigation = [
   { label: 'monitoring', pages: [
     { id: 'overview', label: 'overview', icon: LayoutGrid },
     { id: 'cz', label: 'czechia', icon: MapPinned },
+    { id: 'de', label: 'germany', icon: MapPinned },
     { id: 'eu', label: 'europe', icon: Globe2 },
     { id: 'world', label: 'world', icon: Earth },
     { id: 'map', label: 'map', icon: Map },
     { id: 'news', label: 'news', icon: Newspaper },
+    { id: 'crime', label: 'violentCrime', icon: ShieldCheck },
     { id: 'alerts', label: 'alerts', icon: TriangleAlert },
     { id: 'cyber', label: 'cyber', icon: ShieldCheck },
   ] },
@@ -29,7 +31,7 @@ export const navigation = [
   ] },
 ] as const
 
-export const scopeLabels: Record<Scope, TranslationKey> = { CZ: 'czechia', SK: 'slovakia', EU: 'europe', WORLD: 'world' }
+export const scopeLabels: Record<Scope, TranslationKey> = { CZ: 'czechia', DE: 'germany', SK: 'slovakia', EU: 'europe', WORLD: 'world' }
 
 export const routes = navigation.flatMap(group => [...group.pages])
 export type Route = typeof routes[number]['id']

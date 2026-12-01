@@ -110,6 +110,7 @@ sources:
     method: manual
     languages: [cs]
     coverage: [CZ]
+    monitoring_topics: [violent-crime]
     usage: Public links to institutional reporting with area aggregation and no personal data.
     connector: link_only
     source_trust: authoritative
@@ -186,9 +187,10 @@ sources:
     endpoint: https://ct24.ceskatelevize.cz/rss
     method: rss
     languages: [cs]
-    coverage: [CZ, WORLD]
+    coverage: [CZ, DE, EU, WORLD]
+    monitoring_topics: [violent-crime]
     terms_url: https://www.ceskatelevize.cz/vse-o-ct/ct-online/rss/
-    usage: Link only pending review of publisher permissions for automated republication.
+    usage: Reviewed links with original factual summaries. Automated collection awaits publisher permission review.
     connector: link_only
     source_trust: attributed
     endpoint_checked_at: 2026-11-29T18:28:00Z
@@ -200,12 +202,106 @@ sources:
     endpoint: https://www.irozhlas.cz/rss/irozhlas/section/zpravy-domov
     method: rss
     languages: [cs]
-    coverage: [CZ]
+    coverage: [CZ, DE, EU]
+    monitoring_topics: [violent-crime]
     terms_url: https://www.irozhlas.cz/podminky-pouziti
-    usage: Link only. The publisher requests contact before reuse of its material.
+    usage: Reviewed links with original factual summaries. The publisher requests contact before reuse of its material.
     connector: link_only
     source_trust: attributed
     endpoint_checked_at: 2026-11-29T18:28:00Z
+  - id: tagesschau
+    name: ARD – tagesschau
+    short_name: tagesschau
+    type: secondary
+    homepage: https://www.tagesschau.de/inland/regional/
+    method: manual
+    languages: [de]
+    coverage: [DE, EU]
+    monitoring_topics: [violent-crime]
+    terms_url: https://www.tagesschau.de/infoservices/rssfeeds
+    usage: Reviewed links. Retain the originating broadcaster or agency. RSS republication is restricted.
+    connector: link_only
+    source_trust: attributed
+  - id: mdr
+    name: Mitteldeutscher Rundfunk
+    short_name: MDR
+    type: secondary
+    homepage: https://www.mdr.de/nachrichten
+    method: manual
+    languages: [de]
+    coverage: [DE]
+    monitoring_topics: [violent-crime]
+    usage: Editorial reference for Saxony, Saxony-Anhalt and Thuringia. Review reuse rights before automation.
+    connector: link_only
+    source_trust: attributed
+  - id: reuters-europe
+    name: Reuters – Europe
+    short_name: Reuters
+    type: secondary
+    homepage: https://www.reuters.com/world/europe/
+    method: manual
+    languages: [en]
+    coverage: [EU]
+    monitoring_topics: [violent-crime]
+    usage: Editorial reference for major events. Review licensing before automation and identify syndicated Reuters reporting by origin.
+    connector: link_only
+    source_trust: attributed
+  - id: euronews
+    name: Euronews – Europe
+    short_name: Euronews
+    type: secondary
+    homepage: https://www.euronews.com/news/europe
+    method: manual
+    languages: [en]
+    coverage: [EU]
+    monitoring_topics: [violent-crime]
+    terms_url: https://www.euronews.com/terms-and-conditions/
+    usage: Editorial reference. Link to the publisher and distinguish original reports from agency rewrites.
+    connector: link_only
+    source_trust: attributed
+  - id: berlin-police
+    name: Polizei Berlin
+    short_name: Polizei Berlin
+    type: primary
+    homepage: https://www.berlin.de/polizei/polizeimeldungen/
+    method: manual
+    languages: [de]
+    coverage: [DE]
+    monitoring_topics: [violent-crime]
+    usage: Reviewed police press releases. Publish original summaries with coarse location and direct evidence links.
+    connector: link_only
+    source_trust: authoritative
+    origin_group: berlin-police
+    country: DE
+  - id: krakow-city
+    name: Miasto Kraków
+    short_name: Město Krakov
+    type: primary
+    homepage: https://krakow.pl/english/
+    method: manual
+    languages: [pl]
+    coverage: [PL, EU]
+    monitoring_topics: [violent-crime]
+    usage: Reviewed municipal statements with direct links. Assign police-origin facts to the police origin group.
+    connector: link_only
+    source_trust: authoritative
+    country: PL
+  - id: bavaria-police
+    name: Bayerische Polizei – Schwaben Süd/West
+    short_name: Bayerische Polizei
+    type: primary
+    homepage: https://www.polizei.bayern.de/aktuelles/pressemitteilungen/index.html
+    endpoint: https://www.polizei.bayern.de/rss/polizeiprasidium-schwaben-sud-west.xml
+    method: rss
+    languages: [de]
+    coverage: [DE]
+    monitoring_topics: [violent-crime]
+    terms_url: https://www.polizei.bayern.de/wir-ueber-uns/impressum/index.html
+    usage: The official regional RSS was verified. Select cases editorially and resolve report geography and follow-ups before enabling automated publication.
+    connector: link_only
+    source_trust: authoritative
+    origin_group: bavaria-police
+    country: DE
   - id: nato
     name: North Atlantic Treaty Organization
     short_name: NATO

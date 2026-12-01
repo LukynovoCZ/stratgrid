@@ -126,6 +126,54 @@ test('SZS links to the official accreditation register and civil preparedness gu
     .toHaveAttribute('href', /^https:\/\/mv\.gov\.cz\/documents\/seznamakreditovanychosob/)
   await expect(page.getByRole('link', { name: 'Evakuace', exact: true }))
     .toHaveAttribute('href', 'https://www.72h.gov.cz/cs/evakuace')
+  await expect(page.getByRole('heading', { name: 'Stav seznamu akreditací' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'LIGA LIBE · informace o spolku' })).toBeVisible()
+})
+
+test('Germany navigation and crime monitoring show country and source filters', async ({ page }) => {
+  await open(page)
+  const navigation = page.getByRole('navigation')
+  const destinations = await navigation.getByRole('link').allTextContents()
+  expect(destinations[destinations.indexOf('Česká republika') + 1]).toBe('Německo')
+  await navigation.getByRole('link', { name: 'Německo', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Německo', exact: true })).toBeVisible()
+  await navigation.getByRole('link', { name: 'Násilná kriminalita', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Násilná kriminalita', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Německo', exact: true }).click()
+  await page.getByLabel('Typ zdroje').selectOption('secondary')
+  await page.getByLabel('Typ incidentu').selectOption('firearm-attack')
+  await page.getByLabel('Období', { exact: true }).selectOption('0')
+  const germanReport = page.getByRole('button', { name: 'Berlín · policie vyšetřuje střelbu' })
+  await expect(germanReport).toBeVisible()
+  await germanReport.click()
+  const dialog = page.getByRole('dialog', { name: 'Detail události' })
+  await expect(dialog.locator('.citation-list a')).toHaveCount(2)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Evropa', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Krakov · střelba se smrtelnými následky' })).toBeVisible()
+})
+
+test('dashboard highlights independent reporting growth and ignores syndicated volume', async ({ page }) => {
+  const now = Date.parse(snapshot.status.generated_at)
+  const base = snapshot.events[0]
+  const article = base.sources[0]
+  const cited = (id: string, origin: string | null, hoursAgo: number) => ({
+    ...article, article_id: id, source_id: id, origin_group: origin,
+    published_at: new Date(now - hoursAgo * 3_600_000).toISOString(),
+  })
+  const increase = { ...base, event_id: 'coverage-growth', country: 'DE', title: 'Testovací událost s nárůstem pokrytí', sources: [
+    cited('editorial-a', 'origin-a', 1), cited('editorial-b', 'origin-b', 2), cited('editorial-c', 'origin-c', 3), cited('editorial-d', 'origin-d', 26),
+  ] }
+  const syndicated = { ...base, event_id: 'coverage-copies', country: 'DE', title: 'Testovací přebíraná zpráva', sources: [
+    cited('copy-a', 'same-agency', 1), cited('copy-b', 'same-agency', 2), cited('copy-c', 'same-agency', 3), cited('copy-d', null, 4),
+  ] }
+  await page.route('**/api/v1/dashboard.json', route => route.fulfill({ json: { ...snapshot, events: [increase, syndicated] } }))
+  await open(page, '#/de')
+  const panel = page.locator('.coverage-surge-panel')
+  await expect(panel.getByRole('heading', { name: 'Výrazný nárůst pokrytí' })).toBeVisible()
+  await expect(panel.getByRole('button', { name: increase.title })).toBeVisible()
+  await expect(panel).toContainText('3 (předtím 1)')
+  await expect(panel.getByRole('button', { name: syndicated.title })).toHaveCount(0)
 })
 
 test('destination search and manual pins include both sides of the Polish–German border', async ({ page }) => {

@@ -143,7 +143,7 @@ svg { flex-shrink: 0; }
 .page-heading p { color: var(--muted); font-size: 13px; line-height: 1.55; margin-top: 7px; }
 .heading-action { align-self: center; flex-shrink: 0; }
 .segmented {
-  display: inline-flex; gap: 2px; align-items: center; border: 1px solid var(--border);
+  display: inline-flex; flex-wrap: wrap; gap: 2px; align-items: center; border: 1px solid var(--border);
   padding: 3px; background: var(--surface); border-radius: 8px;
 }
 .segmented button { border: 1px solid transparent; border-radius: 5px; color: var(--muted); padding: 5px 10px; min-height: 30px; font: 600 11.5px var(--sans); white-space: nowrap; }
@@ -326,6 +326,15 @@ svg { flex-shrink: 0; }
 .control:hover { border-color: var(--border-strong); }
 .filter-panel { margin-bottom: 15px; padding: 12px; }
 .filter-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.crime-filters { display: grid; gap: 9px; justify-items: start; }
+.crime-note { border-top: 1px solid var(--border); padding: 10px 14px; color: var(--muted); font-size: 12px; }
+.crime-sources { display: grid; gap: 16px; }
+.crime-sources ul { display: grid; gap: 7px; margin-top: 8px; }
+.crime-sources li { display: flex; gap: 6px 12px; flex-wrap: wrap; }
+.coverage-surge-panel { margin-bottom: 15px; border-inline-start: 3px solid var(--accent); }
+.coverage-surge-panel li { display: grid; gap: 4px; padding: 10px 15px; }
+.coverage-surge-panel li + li { border-top: 1px solid var(--border); }
+.coverage-surge-panel li span { color: var(--muted); font-size: 12px; }
 .filter-decoration { margin: 0 3px; color: var(--muted); }
 .filter-search {
   display: flex; width: 100%; align-items: center; gap: 9px; padding: 0 11px; min-height: 42px;
@@ -340,6 +349,7 @@ svg { flex-shrink: 0; }
 .notice { display: flex; gap: 10px; align-items: center; padding: 12px 15px; margin-bottom: 14px; color: var(--amber); border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: 12px; }
 .notice > svg { flex: 0 0 auto; }
 .traffic-freshness, .preparedness-links { display: flex; flex-wrap: wrap; gap: 6px 15px; align-items: baseline; }
+.legal-resource-links { display: grid; gap: 7px; }
 .event-row {
   display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(112px, auto); gap: 13px; padding: 15px 16px; align-items: start;
 }

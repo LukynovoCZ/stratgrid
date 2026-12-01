@@ -13,6 +13,7 @@ import { routeLink, useRoute } from '../hooks/useRoute'
 import { Alerts } from '../modules/alert/Alerts'
 import { EventBrowser, useSearch } from '../modules/archive/EventBrowser'
 import { Trends } from '../modules/archive/Trends'
+import { CrimeMonitor } from '../modules/archive/CrimeMonitor'
 import { Brief } from '../modules/brief/Brief'
 import { Dashboard } from '../modules/core/Dashboard'
 import { MapPage } from '../modules/map/MapPage'
@@ -55,9 +56,11 @@ function Page({ route, params, data, configuration, failed, refresh }: {
   switch (route) {
     case 'overview': return <Dashboard data={data} configuration={configuration} />
     case 'cz': return <Dashboard data={data} configuration={configuration} forcedScope="CZ" />
+    case 'de': return <Dashboard data={data} configuration={configuration} forcedScope="DE" />
     case 'eu': return <Dashboard data={data} configuration={configuration} forcedScope="EU" />
     case 'world': return <Dashboard data={data} configuration={configuration} forcedScope="WORLD" />
     case 'map': return <MapPage data={data} params={params} configuration={configuration} />
+    case 'crime': return <CrimeMonitor data={data} params={params} />
     case 'news':
     case 'archive':
     case 'cyber': return <EventBrowser data={data} params={params} mode={route} />

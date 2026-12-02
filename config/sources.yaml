@@ -141,6 +141,72 @@ sources:
     connector: link_only
     source_trust: authoritative
     origin_group: mzv
+  - id: dia
+    name: Digitální a informační agentura
+    short_name: DIA
+    type: primary
+    homepage: https://www.dia.gov.cz/cs/aktuality
+    method: manual
+    languages: [cs]
+    coverage: [CZ]
+    usage: Official releases and notices about state digital services. No public news feed has been verified.
+    connector: link_only
+    source_trust: authoritative
+    origin_group: dia
+    country: CZ
+  - id: v-obraze
+    name: V OBRAZE – komunikační aplikace Galileo
+    short_name: V OBRAZE
+    type: aggregator
+    homepage: https://www.aplikacevobraze.cz/
+    method: manual
+    languages: [cs]
+    coverage: [CZ]
+    usage: The app republishes municipal website posts. Cite the issuing municipality as the origin of each notice.
+    connector: link_only
+    source_trust: attributed
+    country: CZ
+  - id: statenice
+    name: Obec Statenice – aktuality
+    short_name: Statenice
+    type: primary
+    homepage: https://www.statenice.cz/zivot-v-obci/aktuality-z-nasi-obce/
+    method: manual
+    languages: [cs]
+    coverage: [CZ]
+    usage: Original municipal notices for Statenice, also distributed through V OBRAZE.
+    connector: link_only
+    source_trust: authoritative
+    origin_group: statenice
+    country: CZ
+  - id: vseruby-mesto
+    name: Město Všeruby u Plzně – hlášení MUNIPOLIS
+    short_name: Všeruby u Plzně
+    type: primary
+    homepage: https://www.vseruby-mesto.cz/aktualne/aktuality-z-munipolis/
+    method: manual
+    languages: [cs]
+    coverage: [CZ]
+    usage: Public MUNIPOLIS notices issued by Všeruby u Plzně and embedded on its official website.
+    connector: link_only
+    source_trust: authoritative
+    origin_group: vseruby-mesto
+    country: CZ
+  - id: cizova
+    name: Obec Čížová – aktuality a RSS
+    short_name: Čížová
+    type: primary
+    homepage: https://www.cizova.cz/odber-novinek
+    endpoint: https://www.cizova.cz/rss/aktuality.xml
+    method: rss
+    languages: [cs]
+    coverage: [CZ]
+    usage: The municipality publishes an RSS feed for readers. Downstream reuse and filtering still need review before collection.
+    connector: link_only
+    source_trust: authoritative
+    origin_group: cizova
+    country: CZ
+    endpoint_checked_at: 2026-12-02T17:59:30Z
   - id: mocr
     name: Ministerstvo obrany České republiky
     short_name: Ministerstvo obrany

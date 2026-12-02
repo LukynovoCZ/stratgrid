@@ -22,6 +22,12 @@ The upstream NDIC DATEX II service is listed as free under contract and delivers
 
 The registry includes reviewed Czech HZS links and named official and media candidates. The verified ČT24 and iROZHLAS feeds stay link-only pending downstream permission. Public HZS and Police reporting can be linked and summarized through reviewed entries. MZV currently lists no feeds in its main RSS index. e-Sbírka requires registration for REST. [ČT RSS](https://www.ceskatelevize.cz/vse-o-ct/ct-online/rss/), [iROZHLAS terms](https://www.irozhlas.cz/podminky-pouziti), [MZV RSS](https://mzv.gov.cz/jnp/cz/rss.html), [e-Sbírka REST](https://e-sbirka.gov.cz/restful-api)
 
+## Digital government and municipal notices
+
+DIA's official newsroom is a public link for service announcements. The V OBRAZE app distributes posts from participating municipal websites. Cite the issuing municipality when it republishes a notice. A verified public feed aggregating those notices across municipalities is unavailable in the registry. [DIA newsroom](https://www.dia.gov.cz/cs/aktuality) · [V OBRAZE product page](https://www.aplikacevobraze.cz/)
+
+The registry links to Statenice's municipal news, public MUNIPOLIS notices embedded by Všeruby u Plzně, and the municipal RSS for Čížová. The Čížová feed returned valid RSS on 2 December 2026. All three are public links. Automated collection can be assessed per municipality for permitted reuse and filtering to notices about outages, closures, emergency services, and preparedness. [Statenice and V OBRAZE](https://www.statenice.cz/zivot-v-obci/statenice-v-mobilu/aplikace-v-obraze/) · [Všeruby](https://www.vseruby-mesto.cz/aktualne/aktuality-z-munipolis/) · [Čížová RSS](https://www.cizova.cz/odber-novinek)
+
 ## Violent crime monitoring
 
 | View | Newsrooms for editorial review | Primary sources for verification |

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added public source links for the DIA newsroom and selected municipal notices distributed through V OBRAZE, MUNIPOLIS, and RSS.
+
 - Added individual ARES business register links to the SZS accreditation overview.
 
 - Added Echo24 and Blesk.cz as Czech editorial sources.

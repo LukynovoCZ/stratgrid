@@ -120,6 +120,13 @@ test('a specific country combines with area and category filters', async ({ page
 })
 
 test('SZS links to the official accreditation register and civil preparedness guides', async ({ page }) => {
+  const checkedAt = new Date(Date.parse(snapshot.status.generated_at) - 13 * 24 * 3_600_000).toISOString()
+  await page.route('**/api/v1/dashboard.json', route => route.fulfill({ json: {
+    ...snapshot,
+    status: { ...snapshot.status, accreditation: {
+      url: null, last_attempt_at: checkedAt, last_checked_at: checkedAt, change_detected_at: null, available: true,
+    } },
+  } }))
   await open(page, '#/szs')
   await expect(page.getByRole('heading', { name: 'Stanovené zálohy státu' })).toBeVisible()
   await expect(page.getByRole('link', { name: /Seznam držitelů akreditací/ }))
@@ -127,6 +134,8 @@ test('SZS links to the official accreditation register and civil preparedness gu
   await expect(page.getByRole('link', { name: 'Evakuace', exact: true }))
     .toHaveAttribute('href', 'https://www.72h.gov.cz/cs/evakuace')
   await expect(page.getByRole('heading', { name: 'Stav seznamu akreditací' })).toBeVisible()
+  await expect(page.getByText('Automatická kontrola oficiálního dokumentu Ministerstva vnitra jednou za 14 dní.')).toBeVisible()
+  await expect(page.getByText('Aktuálnost seznamu ověř přímo u ministerstva.')).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'LIGA LIBE · informace o spolku' })).toBeVisible()
 })
 

@@ -72,6 +72,7 @@ def supersede(state: State, source_id: str, records: list[Observation], cache: S
 def produce(
     state: State, now: datetime, *, root: Path = ROOT, network: bool = True, force: bool = False,
     transport: httpx.BaseTransport | None = None, clock: Callable[[], datetime] | None = None,
+    check_accreditation: bool = True,
 ) -> Snapshot:
     clock = clock or (lambda: now)
     settings, categories, sources = load_configuration(root)
@@ -150,8 +151,8 @@ def produce(
                 state_info.availability = "stale"
             state.sources[source.id] = state_info
             public_sources.append(PublicSource(**source.model_dump(), **state_info.model_dump()))
-        if network:
-            state.accreditation = refresh_accreditation(client, state.accreditation, clock(), force=force)
+        if network and check_accreditation:
+            state.accreditation = refresh_accreditation(client, state.accreditation, clock())
 
     now = clock()
     threshold = now - timedelta(days=settings.archive_days * 2)

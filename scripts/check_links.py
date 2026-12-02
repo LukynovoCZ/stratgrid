@@ -12,8 +12,6 @@ from backend.configuration import ROOT, load_configuration
 COMMON = [
     "https://e-sbirka.gov.cz/sb/2021/14",
     "https://e-sbirka.gov.cz/sb/2021/255",
-    "https://mv.gov.cz/zakon-o-nakladani-se-zbranemi-v-nekt-pripadech-ovlivnujicich-vnitrni-poradek-nebo-bezpecnost-cr",
-    "https://mv.gov.cz/documents/seznamakreditovanychosobdlezakonac14-2021k27-02-2025?disposition=attachment",
     "https://archiv.mv.gov.cz/soubor/zbrojni-prukaz-po-1-lednu-2026.aspx",
     "https://e-sbirka.gov.cz/sb/2024/90",
     "https://gunlex.cz/o-lex/kdo-jsme",

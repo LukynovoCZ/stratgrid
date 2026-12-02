@@ -7,6 +7,7 @@ import type { Dataset } from '../../types/data'
 
 const ministry = 'https://mv.gov.cz/zakon-o-nakladani-se-zbranemi-v-nekt-pripadech-ovlivnujicich-vnitrni-poradek-nebo-bezpecnost-cr'
 const accreditationList = 'https://mv.gov.cz/documents/seznamakreditovanychosobdlezakonac14-2021k27-02-2025?disposition=attachment'
+const accreditationIntervalDays = 14
 const resources = [
   { icon: Landmark, href: ministry, cs: 'Ministerstvo vnitra', en: 'Ministry of the Interior',
     desc: ['Přehled systému, veřejná stanoviska a metodické materiály.', 'Overview of the system, public positions, and guidance.'] },
@@ -38,7 +39,7 @@ const legalResources = [
 export function Szs({ data }: { data: Dataset }) {
   const { locale, now, t, text } = useUi()
   const register = data.status.accreditation
-  const freshRegister = register?.available && now - millis(register.last_checked_at) <= 30 * hour
+  const freshRegister = register?.available && now - millis(register.last_checked_at) <= (accreditationIntervalDays * 24 + 6) * hour
   const news = data.events.filter(event => event.category === 'state-reserves' || event.category === 'legislation')
   return <>
     <PageHeading title={text('Stanovené zálohy státu', 'Designated state reserves')} description={text(
@@ -55,8 +56,8 @@ export function Szs({ data }: { data: Dataset }) {
     <section className="panel prose-panel page-section">
       <PanelHeading title={text('Stav seznamu akreditací', 'Accreditation register status')} icon={<BadgeCheck size={18} />} />
       <div>
-        <p>{text('Automatická kontrola oficiálního dokumentu Ministerstva vnitra jednou denně.',
-          'The official Ministry of the Interior document is checked automatically once a day.')}</p>
+        <p>{text(`Automatická kontrola oficiálního dokumentu Ministerstva vnitra jednou za ${accreditationIntervalDays} dní.`,
+          `The official Ministry of the Interior document is checked automatically every ${accreditationIntervalDays} days.`)}</p>
         {register?.last_checked_at && <p>{text('Naposledy ověřeno', 'Last checked')} · <EventTime value={register.last_checked_at} /></p>}
         {register?.change_detected_at && <p>{text('Změna dokumentu zjištěna', 'Document change detected')} · <EventTime value={register.change_detected_at} /></p>}
         {!freshRegister && <p>{text('Aktuálnost seznamu ověř přímo u ministerstva.', 'Check the Ministry site for the latest register.')}</p>}

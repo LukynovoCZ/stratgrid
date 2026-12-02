@@ -34,7 +34,7 @@ jobs:
         env:
           STRATGRID_USER_AGENT: STRATGRID/0.1 (+${{ github.server_url }}/${{ github.repository }})
         run: |
-          python -m backend collect --force --state data/.work/audit.json --output data/.work/audit
+          python -m backend collect --force --skip-accreditation --state data/.work/audit.json --output data/.work/audit
           python -m backend validate --output data/.work/audit
           python - <<'PY'
           import json

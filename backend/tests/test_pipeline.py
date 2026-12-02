@@ -192,6 +192,7 @@ def test_official_accreditation_refresh_tracks_document_changes_and_keeps_last_l
     publication = "/documents/current-register?disposition=attachment"
     content = b"%PDF-1.7 specimen A"
     replies = []
+    interval = timedelta(days=14)
 
     def reply(request):
         replies.append(request.url.path)
@@ -208,21 +209,24 @@ def test_official_accreditation_refresh_tracks_document_changes_and_keeps_last_l
         first = refresh_accreditation(client, AccreditationCheck(), NOW)
         assert first.status.available and first.status.last_checked_at == NOW
         assert first.status.change_detected_at is None
-        assert refresh_accreditation(client, first, NOW + timedelta(hours=12)) == first
+        assert refresh_accreditation(client, first, NOW + interval - timedelta(seconds=1)) == first
         assert len(replies) == 3
 
         content = b"%PDF-1.7 specimen B"
-        changed = refresh_accreditation(client, first, NOW + timedelta(days=1))
-        assert changed.status.change_detected_at == NOW + timedelta(days=1)
+        changed = refresh_accreditation(client, first, NOW + interval)
+        assert changed.status.change_detected_at == NOW + interval
         publication = "/documents/new-register"
-        moved = refresh_accreditation(client, changed, NOW + timedelta(days=2))
+        moved = refresh_accreditation(client, changed, NOW + 2 * interval)
         assert str(moved.status.url).endswith(publication)
-        assert moved.status.change_detected_at == NOW + timedelta(days=2)
+        assert moved.status.change_detected_at == NOW + 2 * interval
 
         content = None
-        outage = refresh_accreditation(client, moved, NOW + timedelta(days=3))
+        outage = refresh_accreditation(client, moved, NOW + 3 * interval)
         assert not outage.status.available
         assert outage.status.url == moved.status.url and outage.status.last_checked_at == moved.status.last_checked_at
+        attempted = len(replies)
+        assert refresh_accreditation(client, outage, NOW + 4 * interval - timedelta(seconds=1)) == outage
+        assert len(replies) == attempted
 
     with pytest.raises(CollectionError, match="HTTPS hosts"):
         register_url('<a href="https://example.org/list">Přehled držitelů akreditací</a>'.encode(), MINISTRY)

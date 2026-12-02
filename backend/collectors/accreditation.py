@@ -11,6 +11,7 @@ from backend.validators.models import AccreditationStatus, Model
 
 MINISTRY = "https://mv.gov.cz/zakon-o-nakladani-se-zbranemi-v-nekt-pripadech-ovlivnujicich-vnitrni-poradek-nebo-bezpecnost-cr"
 HOSTS = ["mv.gov.cz", "www.mv.gov.cz"]
+CHECK_INTERVAL = timedelta(days=14)
 LOGGER = logging.getLogger(__name__)
 
 
@@ -30,10 +31,9 @@ def register_url(body: bytes, base_url: str) -> str:
     return allow_url(links.pop(), HOSTS)
 
 
-def refresh_accreditation(client: CollectorClient, previous: AccreditationCheck, now: datetime, *, force: bool = False) -> AccreditationCheck:
+def refresh_accreditation(client: CollectorClient, previous: AccreditationCheck, now: datetime) -> AccreditationCheck:
     current = previous.status
-    interval = timedelta(days=1) if current.available else timedelta(hours=1)
-    if not force and current.last_attempt_at and now - current.last_attempt_at < interval:
+    if current.last_attempt_at and now - current.last_attempt_at < CHECK_INTERVAL:
         return previous
     try:
         page = client.fetch(MINISTRY, HOSTS)

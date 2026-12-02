@@ -18,6 +18,7 @@ def main() -> None:
     parser.add_argument("--state", type=Path, default=ROOT / "data/.work/state.json")
     parser.add_argument("--no-network", action="store_true")
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--skip-accreditation", action="store_true", help="Skip the SZS register check in isolated audits")
     parser.add_argument("--base-url", default=os.getenv("STRATGRID_PUBLIC_URL") or "http://localhost:3000/")
     options = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -38,7 +39,7 @@ def main() -> None:
         state = read_state(options.state)
         settings, _, _ = load_configuration()
         snapshot = produce(state, datetime.now(UTC), network=not options.no_network, force=options.force,
-                           clock=lambda: datetime.now(UTC))
+                           clock=lambda: datetime.now(UTC), check_accreditation=not options.skip_accreditation)
         export_snapshot(snapshot, settings, options.output, options.base_url)
         replace_file(options.state, json_bytes(state))
         print(snapshot.status.metrics.model_dump_json())

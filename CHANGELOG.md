@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added Echo24 and Blesk.cz as Czech editorial sources.
+
 - Added the Germany overview and a Czech, German and European violent crime monitor with source filters.
 - Highlighted rapid growth in independently sourced event coverage across two 24-hour windows.
 - Added tracking of the Ministry's accreditation register every 14 days and legal resources for existing licence holders.

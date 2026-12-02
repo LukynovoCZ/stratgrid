@@ -26,7 +26,7 @@ The registry includes reviewed Czech HZS links and named official and media cand
 
 | View | Newsrooms for editorial review | Primary sources for verification |
 | --- | --- | --- |
-| Czechia | ČT24 and iROZHLAS, with regional desks for local reporting | Regional statements from the Czech Police |
+| Czechia | ČT24 and iROZHLAS, with regional desks for local reporting, plus [Echo24 Domov](https://www.echo24.cz/s/domov) and [Blesk.cz Krimi](https://www.blesk.cz/zpravy/krimi) | Regional statements from the Czech Police |
 | Germany | ARD tagesschau, with originating stations identified, and MDR for Saxony, Saxony-Anhalt and Thuringia | Berlin Police and Bavarian Police. The Bavarian Schwaben Süd/West feed was accessible on 1 December 2026. |
 | Europe | Reuters Europe, Euronews, and the international desks of ČT24 and iROZHLAS | The competent police, prosecutor, or municipality for the country where the event occurred |
 

@@ -209,6 +209,30 @@ sources:
     connector: link_only
     source_trust: attributed
     endpoint_checked_at: 2026-11-29T18:28:00Z
+  - id: echo24
+    name: Echo24 – Domov
+    short_name: Echo24
+    type: secondary
+    homepage: https://www.echo24.cz/s/domov
+    method: manual
+    languages: [cs]
+    coverage: [CZ]
+    monitoring_topics: [violent-crime]
+    usage: Domestic news for editorial review. Keep reporting separate from opinion and cite the underlying source when identified.
+    connector: link_only
+    source_trust: attributed
+  - id: blesk
+    name: Blesk.cz – Krimi
+    short_name: Blesk.cz
+    type: secondary
+    homepage: https://www.blesk.cz/zpravy/krimi
+    method: manual
+    languages: [cs]
+    coverage: [CZ]
+    monitoring_topics: [violent-crime]
+    usage: Crime news for editorial review. Verify material claims and attribute syndicated reporting to its original source.
+    connector: link_only
+    source_trust: attributed
   - id: tagesschau
     name: ARD – tagesschau
     short_name: tagesschau

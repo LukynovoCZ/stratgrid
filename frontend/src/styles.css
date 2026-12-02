@@ -349,7 +349,8 @@ svg { flex-shrink: 0; }
 .notice { display: flex; gap: 10px; align-items: center; padding: 12px 15px; margin-bottom: 14px; color: var(--amber); border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: 12px; }
 .notice > svg { flex: 0 0 auto; }
 .traffic-freshness, .preparedness-links { display: flex; flex-wrap: wrap; gap: 6px 15px; align-items: baseline; }
-.legal-resource-links { display: grid; gap: 7px; }
+.legal-resource-links, .accreditation-holders { display: grid; gap: 7px; }
+.accreditation-holders li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .event-row {
   display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(112px, auto); gap: 13px; padding: 15px 16px; align-items: start;
 }

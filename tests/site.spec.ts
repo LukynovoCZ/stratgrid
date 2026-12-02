@@ -136,6 +136,12 @@ test('SZS links to the official accreditation register and civil preparedness gu
   await expect(page.getByRole('heading', { name: 'Stav seznamu akreditací' })).toBeVisible()
   await expect(page.getByText('Automatická kontrola oficiálního dokumentu Ministerstva vnitra jednou za 14 dní.')).toBeVisible()
   await expect(page.getByText('Aktuálnost seznamu ověř přímo u ministerstva.')).toHaveCount(0)
+  const holders = page.getByRole('region', { name: 'Držitelé akreditací' }).getByRole('link')
+  await expect(holders.first()).toHaveText('Česká zbrojovka a.s.')
+  const ids = ['46345965', '07902328', '87544237', '08108269', '09899103', '07530757',
+    '06489206', '16053591', '88672247', '08526532', '06271146']
+  expect(await holders.evaluateAll(links => links.map(link => link.getAttribute('href'))))
+    .toEqual(ids.map(ico => `https://ares.gov.cz/ekonomicke-subjekty?ico=${ico}`))
   await expect(page.getByRole('link', { name: 'LIGA LIBE · informace o spolku' })).toBeVisible()
 })
 

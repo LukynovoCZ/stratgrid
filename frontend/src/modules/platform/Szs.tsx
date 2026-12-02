@@ -2,12 +2,29 @@ import { BadgeCheck, BookOpen, ExternalLink, Landmark, Scale } from 'lucide-reac
 import { useUi } from '../../components/context'
 import { EventRows } from '../../components/EventRows'
 import { Empty, EventTime, PageHeading, PanelHeading, SourceLink } from '../../components/Ui'
-import { hour, httpsLink, millis } from '../../services/data'
+import { hour, httpsLink, millis, time } from '../../services/data'
 import type { Dataset } from '../../types/data'
 
 const ministry = 'https://mv.gov.cz/zakon-o-nakladani-se-zbranemi-v-nekt-pripadech-ovlivnujicich-vnitrni-poradek-nebo-bezpecnost-cr'
 const accreditationList = 'https://mv.gov.cz/documents/seznamakreditovanychosobdlezakonac14-2021k27-02-2025?disposition=attachment'
 const accreditationIntervalDays = 14
+const accreditationListDate = '2026-08-11'
+const featuredAccreditationHolder = { name: 'Česká zbrojovka a.s.', ico: '46345965' }
+const otherAccreditationHolders: { name: string; ico: string; sortName?: string }[] = [
+  { name: 'AWIW Střelnice Brno s.r.o.', ico: '07902328' },
+  { name: 'Petr Blažek', ico: '87544237', sortName: 'Blažek' },
+  { name: 'ČSS, z.s. – sportovně střelecký klub FERUS', ico: '08108269' },
+  { name: 'DEFATAS, z.s.', ico: '09899103' },
+  { name: 'HARD TASK TRAINING s.r.o.', ico: '07530757' },
+  { name: 'Mgr. Josef Kosiec', ico: '06489206', sortName: 'Kosiec' },
+  { name: 'Bc. Lumír Němec', ico: '16053591', sortName: 'Němec' },
+  { name: 'Mgr. Jindřich Petřík', ico: '88672247', sortName: 'Petřík' },
+  { name: 'Shooting Service s.r.o.', ico: '08526532' },
+  { name: 'WarZone s.r.o.', ico: '06271146' },
+]
+const accreditationHolders = [featuredAccreditationHolder, ...otherAccreditationHolders.toSorted((left, right) =>
+  (left.sortName ?? left.name).localeCompare(right.sortName ?? right.name, 'cs'))]
+
 const resources = [
   { icon: Landmark, href: ministry, cs: 'Ministerstvo vnitra', en: 'Ministry of the Interior',
     desc: ['Přehled systému, veřejná stanoviska a metodické materiály.', 'Overview of the system, public positions, and guidance.'] },
@@ -39,6 +56,7 @@ const legalResources = [
 export function Szs({ data }: { data: Dataset }) {
   const { locale, now, t, text } = useUi()
   const register = data.status.accreditation
+  const holdersHeading = text('Držitelé akreditací', 'Accreditation holders')
   const freshRegister = register?.available && now - millis(register.last_checked_at) <= (accreditationIntervalDays * 24 + 6) * hour
   const news = data.events.filter(event => event.category === 'state-reserves' || event.category === 'legislation')
   return <>
@@ -62,6 +80,19 @@ export function Szs({ data }: { data: Dataset }) {
         {register?.change_detected_at && <p>{text('Změna dokumentu zjištěna', 'Document change detected')} · <EventTime value={register.change_detected_at} /></p>}
         {!freshRegister && <p>{text('Aktuálnost seznamu ověř přímo u ministerstva.', 'Check the Ministry site for the latest register.')}</p>}
         <SourceLink href={ministry}>{text('Seznam na webu Ministerstva vnitra', 'Register on the Ministry website')}</SourceLink>
+      </div>
+    </section>
+    <section className="panel prose-panel page-section" aria-label={holdersHeading}>
+      <PanelHeading title={holdersHeading} icon={<Landmark size={18} />} />
+      <div>
+        <p>{text('Výpis podle seznamu Ministerstva vnitra k datu', 'Based on the Ministry of the Interior register as of')}{' '}
+          <time dateTime={accreditationListDate}>{time(accreditationListDate, locale, { dateStyle: 'long' })}</time>.</p>
+        <p>{text('Odkazy vedou na záznamy v registru ARES podle IČO.', 'Links open ARES business register results by identification number.')}</p>
+        <ul className="accreditation-holders">{accreditationHolders.map(({ name, ico }) =>
+          <li key={ico}>
+            <SourceLink href={`https://ares.gov.cz/ekonomicke-subjekty?ico=${ico}`}>{name}</SourceLink>
+            <span className="muted">{text('IČO', 'ID')} {ico}</span>
+          </li>)}</ul>
       </div>
     </section>
     <section className="panel prose-panel page-section">

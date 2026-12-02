@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added individual ARES business register links to the SZS accreditation overview.
+
 - Added Echo24 and Blesk.cz as Czech editorial sources.
 
 - Added the Germany overview and a Czech, German and European violent crime monitor with source filters.

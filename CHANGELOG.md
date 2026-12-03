@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- Added public source links for the DIA newsroom and selected municipal notices distributed through V OBRAZE, MUNIPOLIS, and RSS.
+- Added an SZS archive of documented past assessed events, including the status of an unconfirmed past announcement.
+- Consolidated Czech municipal notice sources under the national MUNIPOLIS public noticeboard.
+- Added the DIA newsroom to the public source registry.
 
 - Added individual ARES business register links to the SZS accreditation overview.
 

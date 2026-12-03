@@ -351,6 +351,10 @@ svg { flex-shrink: 0; }
 .traffic-freshness, .preparedness-links { display: flex; flex-wrap: wrap; gap: 6px 15px; align-items: baseline; }
 .legal-resource-links, .accreditation-holders { display: grid; gap: 7px; }
 .accreditation-holders li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.assessed-shooting-archive > li { padding: 12px 0; border-top: 1px solid var(--border); }
+.assessed-shooting-archive h3 { margin-bottom: 3px; font-size: 14px; font-weight: 650; }
+.assessed-shooting-dates { display: flex; flex-wrap: wrap; gap: 5px 16px; font-size: 12px; }
+.assessed-shooting-note { padding-top: 12px; border-top: 1px solid var(--border); }
 .event-row {
   display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(112px, auto); gap: 13px; padding: 15px 16px; align-items: start;
 }

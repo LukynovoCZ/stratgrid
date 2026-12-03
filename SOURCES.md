@@ -24,9 +24,9 @@ The registry includes reviewed Czech HZS links and named official and media cand
 
 ## Digital government and municipal notices
 
-DIA's official newsroom is a public link for service announcements. The V OBRAZE app distributes posts from participating municipal websites. Cite the issuing municipality when it republishes a notice. A verified public feed aggregating those notices across municipalities is unavailable in the registry. [DIA newsroom](https://www.dia.gov.cz/cs/aktuality) · [V OBRAZE product page](https://www.aplikacevobraze.cz/)
+DIA's official newsroom is a public link for state digital service announcements. [DIA newsroom](https://www.dia.gov.cz/cs/aktuality)
 
-The registry links to Statenice's municipal news, public MUNIPOLIS notices embedded by Všeruby u Plzně, and the municipal RSS for Čížová. The Čížová feed returned valid RSS on 2 December 2026. All three are public links. Automated collection can be assessed per municipality for permitted reuse and filtering to notices about outages, closures, emergency services, and preparedness. [Statenice and V OBRAZE](https://www.statenice.cz/zivot-v-obci/statenice-v-mobilu/aplikace-v-obraze/) · [Všeruby](https://www.vseruby-mesto.cz/aktualne/aktuality-z-munipolis/) · [Čížová RSS](https://www.cizova.cz/odber-novinek)
+The national MUNIPOLIS noticeboard is the registry's source for general Czech municipal notices. It is available for public review and includes syndicated material. Cite the issuing authority when MUNIPOLIS republishes a notice. No public RSS or documented collection endpoint was verified on 3 December 2026. [MUNIPOLIS noticeboard](https://vitejte.munipolis.cz/)
 
 ## Violent crime monitoring
 

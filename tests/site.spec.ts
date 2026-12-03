@@ -56,6 +56,12 @@ test('desktop routes, full-text archive, alerts, local settings and English cont
   await page.getByRole('navigation').getByRole('link', { name: 'Briefing', exact: true }).click()
   await page.getByRole('button', { name: 'Týdenní briefing' }).click()
   await expect(page.getByRole('heading', { name: 'Použité zdroje' })).toBeVisible()
+  await page.getByRole('navigation').getByRole('link', { name: 'Zdroje', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Zdroje', exact: true }).selectOption('link_only')
+  const noticeboard = page.getByRole('link', { name: 'MUNIPOLIS – veřejná nástěnka ČR' })
+  await expect(noticeboard).toHaveAttribute('href', 'https://vitejte.munipolis.cz/')
+  await expect(noticeboard.locator('xpath=ancestor::li')).toContainText('Veřejný odkaz')
+  await expect(page.getByRole('link', { name: /V OBRAZE|Statenice|Všeruby|Čížová/ })).toHaveCount(0)
   await page.getByRole('navigation').getByRole('link', { name: 'Nastavení', exact: true }).click()
   await page.getByLabel('Jazyk').selectOption('en')
   await page.getByLabel('Appearance').selectOption('light')
@@ -119,7 +125,7 @@ test('a specific country combines with area and category filters', async ({ page
   await expect(page.getByRole('heading', { name: 'Záznamy ve vybrané oblasti · ' + expected.length })).toBeVisible()
 })
 
-test('SZS links to the official accreditation register and civil preparedness guides', async ({ page }) => {
+test('SZS lists accreditation links, historical assessed events and civil preparedness guides', async ({ page }) => {
   const checkedAt = new Date(Date.parse(snapshot.status.generated_at) - 13 * 24 * 3_600_000).toISOString()
   await page.route('**/api/v1/dashboard.json', route => route.fulfill({ json: {
     ...snapshot,
@@ -142,6 +148,14 @@ test('SZS links to the official accreditation register and civil preparedness gu
     '06489206', '16053591', '88672247', '08526532', '06271146']
   expect(await holders.evaluateAll(links => links.map(link => link.getAttribute('href'))))
     .toEqual(ids.map(ico => `https://ares.gov.cz/ekonomicke-subjekty?ico=${ico}`))
+  const archive = page.getByRole('region', { name: 'Hodnocené střelby – archiv' })
+  const confirmedDate = archive.locator('time[datetime="2024-03-23"]')
+  await expect(confirmedDate.locator('..')).toContainText('Proběhlo')
+  await expect(archive.locator('time[datetime="2026-11-15"]').locator('..')).toContainText('Vyhlášeno, konání nedoloženo')
+  await expect(archive.locator('time[datetime="2025-11-02"]').locator('..')).toContainText('Proběhlo')
+  await expect(archive.locator('.assessed-shooting-note')).toContainText('Nemám informace o pořádaných hodnocených střelbách')
+  await expect(archive.locator('.assessed-shooting-note')).toContainText('DEFATAS, z.s.')
+  await expect(archive.getByRole('heading', { name: 'DEFATAS, z.s.' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'LIGA LIBE · informace o spolku' })).toBeVisible()
 })
 

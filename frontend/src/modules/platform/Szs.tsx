@@ -1,9 +1,10 @@
-import { BadgeCheck, BookOpen, ExternalLink, Landmark, Scale } from 'lucide-react'
+import { BadgeCheck, BookOpen, CalendarDays, ExternalLink, Landmark, Scale } from 'lucide-react'
 import { useUi } from '../../components/context'
 import { EventRows } from '../../components/EventRows'
 import { Empty, EventTime, PageHeading, PanelHeading, SourceLink } from '../../components/Ui'
-import { hour, httpsLink, millis, time } from '../../services/data'
+import { hour, httpsLink, millis, pragueDay, time } from '../../services/data'
 import type { Dataset } from '../../types/data'
+import { assessedShootingArchive } from './assessedShootingArchive'
 
 const ministry = 'https://mv.gov.cz/zakon-o-nakladani-se-zbranemi-v-nekt-pripadech-ovlivnujicich-vnitrni-poradek-nebo-bezpecnost-cr'
 const accreditationList = 'https://mv.gov.cz/documents/seznamakreditovanychosobdlezakonac14-2021k27-02-2025?disposition=attachment'
@@ -57,8 +58,21 @@ export function Szs({ data }: { data: Dataset }) {
   const { locale, now, t, text } = useUi()
   const register = data.status.accreditation
   const holdersHeading = text('Držitelé akreditací', 'Accreditation holders')
+  const archiveHeading = text('Hodnocené střelby – archiv', 'Assessed shooting events archive')
   const freshRegister = register?.available && now - millis(register.last_checked_at) <= (accreditationIntervalDays * 24 + 6) * hour
   const news = data.events.filter(event => event.category === 'state-reserves' || event.category === 'legislation')
+  const today = pragueDay(new Date(now))
+  const archive = accreditationHolders.flatMap(({ name, ico }) => {
+    const organizer = assessedShootingArchive[ico]
+    if (!organizer) return []
+    const dates = [
+      ...organizer.held.map(record => ({ ...record, held: true })),
+      ...(organizer.announced ?? []).map(record => ({ ...record, held: false })),
+    ].filter(record => (record.lastDate ?? record.date) < today)
+      .toSorted((left, right) => right.date.localeCompare(left.date))
+    return dates.length ? [{ name, ico, reference: organizer.reference, dates }] : []
+  })
+  const missingDates = accreditationHolders.filter(({ ico }) => !archive.some(organizer => organizer.ico === ico))
   return <>
     <PageHeading title={text('Stanovené zálohy státu', 'Designated state reserves')} description={text(
       'Veřejný přehled právních předpisů, institucionálních informací a akreditací.',
@@ -93,6 +107,30 @@ export function Szs({ data }: { data: Dataset }) {
             <SourceLink href={`https://ares.gov.cz/ekonomicke-subjekty?ico=${ico}`}>{name}</SourceLink>
             <span className="muted">{text('IČO', 'ID')} {ico}</span>
           </li>)}</ul>
+      </div>
+    </section>
+    <section className="panel prose-panel page-section" aria-label={archiveHeading}>
+      <PanelHeading title={archiveHeading} icon={<CalendarDays size={18} />} />
+      <div>
+        <p>{text('Termíny vycházejí ze zveřejněných výsledků a dřívějších oznámení pořadatelů.',
+          'Dates are based on published results and earlier notices from organizers.')}</p>
+        {archive.length > 0 && <ul className="assessed-shooting-archive">{archive.map(({ name, ico, reference, dates }) =>
+          <li key={ico}>
+            <h3>{name}</h3>
+            <p>{text('Zdroj', 'Source')} · <cite>{reference}</cite></p>
+            <ul className="assessed-shooting-dates" aria-label={text('Termíny', 'Dates')}>{dates.map(({ date, lastDate, held }) =>
+              <li key={date}>
+                <time dateTime={date}>{time(date, locale, { dateStyle: 'medium' })}</time>
+                {lastDate && <> – <time dateTime={lastDate}>{time(lastDate, locale, { dateStyle: 'medium' })}</time></>}
+                <span className="muted">{' · '}{held ? text('Proběhlo', 'Held') :
+                  text('Vyhlášeno, konání nedoloženo', 'Announced, occurrence unconfirmed')}</span>
+              </li>)}
+            </ul>
+          </li>)}</ul>}
+        {missingDates.length > 0 && <p className="assessed-shooting-note">{text(
+          'Nemám informace o pořádaných hodnocených střelbách u těchto subjektů.',
+          'No information on dates is available for the following organizations.',
+        )}{' '}{new Intl.ListFormat(locale, { type: 'conjunction' }).format(missingDates.map(({ name }) => name))}.</p>}
       </div>
     </section>
     <section className="panel prose-panel page-section">

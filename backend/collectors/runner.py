@@ -1,13 +1,13 @@
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Callable
 
 from backend.collectors.feeds import parse_gdacs, parse_rss, parse_usgs
 from backend.collectors.http import CollectionError, CollectorClient, Download
-from backend.collectors.radiation import parse_bfs
+from backend.collectors.radiation import HOURLY_METHODS, latest_russian_report, paa_window, parse_bfs, parse_paa, parse_russian_regions
 from backend.collectors.traffic import parse_srti
 from backend.collectors.weather import latest_cap_url, parse_bulletin, parse_meteoalarm
-from backend.validators.models import Model, Observation, PublicSource, RadiationStation, Source, Utc
+from backend.validators.models import Model, Observation, PublicSource, RadiationArea, RadiationStation, Source, Utc
 
 
 class CacheEntry(Model):
@@ -21,13 +21,14 @@ class SourceCache(Model):
     article_ids: list[str] = []
     document_url: str | None = None
     last_document_at: Utc | None = None
+    last_document_day: date | None = None
     complete_bulletin: bool = False
     superseded_references: list[str] = []
 
 
 def collect(
     source: Source, client: CollectorClient, cache: SourceCache, now: datetime, orp: dict, iso_codes: dict, map_dir: Path,
-) -> tuple[list[Observation] | list[RadiationStation] | None, SourceCache]:
+) -> tuple[list[Observation] | list[RadiationStation] | list[RadiationArea] | None, SourceCache]:
     if source.endpoint is None:
         raise CollectionError("Source has no data endpoint")
     cache = cache.model_copy(deep=True)
@@ -41,7 +42,12 @@ def collect(
         return response
 
     endpoint = str(source.endpoint)
-    source_document = fetch(endpoint)
+    if source.method == "paa-wfs":
+        window = paa_window(endpoint, now)
+        source_document = fetch(window, conditional=False)
+        cache.validators = {window: cache.validators[window]}
+    else:
+        source_document = fetch(endpoint)
     if source.method == "cap-directory":
         if source_document.body is None:
             if not cache.document_url:
@@ -62,13 +68,26 @@ def collect(
         cache.complete_bulletin = details.complete
         cache.superseded_references = details.supersedes
         return details.observations, cache
+    if source.method == "roshydromet-daily":
+        if source_document.body is None:
+            if not cache.document_url or not cache.last_document_day:
+                raise CollectionError("304 without a cached daily gamma report")
+            return None, cache
+        day, report_url = latest_russian_report(source_document.body, source_document.url, now.date())
+        if cache.last_document_day and day < cache.last_document_day:
+            raise CollectionError("Roshydromet catalogue returned an older day")
+        report = fetch(report_url)
+        cache.validators = {key: cache.validators[key] for key in (endpoint, report_url)}
+        cache.last_document_day, cache.document_url = day, report_url
+        return (None if report.body is None else parse_russian_regions(report.body, source, day, report.url)), cache
     if source_document.body is None:
         return None, cache
-    if source.method == "bfs-wfs":
-        readings = parse_bfs(source_document.body, source, now)
+    if source.method in HOURLY_METHODS:
+        parse = parse_bfs if source.method == "bfs-wfs" else parse_paa
+        readings = parse(source_document.body, source, now)
         newest = max(station.measured_at for station in readings)
         if cache.last_document_at and newest < cache.last_document_at:
-            raise CollectionError("BfS feed returned an older snapshot")
+            raise CollectionError("Hourly radiation feed returned an older snapshot")
         cache.last_document_at = newest
         return readings, cache
     parsers: dict[str, Callable[[bytes], list[Observation]]] = {

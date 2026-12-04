@@ -34,7 +34,7 @@ def check(url: str, client: httpx.Client) -> tuple[str, int | str]:
         return "broken", "Expected a public HTTPS URL"
     try:
         response = client.head(url)
-        if response.status_code in {400, 403, 405, 501}:
+        if response.status_code in {400, 403, 404, 405, 410, 501}:
             with client.stream("GET", url, headers={"Range": "bytes=0-512"}) as fallback:
                 code = fallback.status_code
         else:

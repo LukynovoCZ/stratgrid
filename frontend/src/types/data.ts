@@ -114,6 +114,7 @@ export interface DataSource {
   availability: Availability
   last_success_at: string | null
   data_updated_at?: string | null
+  data_date?: string | null
   last_attempt_at: string | null
   last_error_at: string | null
   last_error: string | null
@@ -128,10 +129,23 @@ export interface RadiationStation {
   geometry: { type: 'Point'; coordinates: [longitude: number, latitude: number] }
   measured_at: string
   dose_usv_h: number
-  validated: boolean
+  validated: boolean | null
   source_url: string
   baseline_usv_h: number | null
   review: boolean
+}
+
+export interface RadiationArea {
+  id: string
+  source_id: string
+  country: string
+  bounds: [west: number, south: number, east: number, north: number]
+  measured_on: string
+  station_count: number
+  median_usv_h: number
+  min_usv_h: number
+  max_usv_h: number
+  source_url: string
 }
 
 export interface Region {

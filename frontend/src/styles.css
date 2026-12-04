@@ -306,6 +306,33 @@ svg { flex-shrink: 0; }
 .radiation-subheading + .preparedness-links { margin: 0 0 9px; }
 .radiation-keywords { margin-top: 12px; color: var(--soft); font-size: 13px; }
 .radiation-keywords summary { padding: 6px 0; cursor: pointer; }
+.rad-map-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; }
+.rad-map-controls .segmented { flex-wrap: wrap; }
+.rad-map-toggle { display: inline-flex; gap: 6px; align-items: center; padding: 4px; color: var(--soft); font-size: 12px; }
+.rad-map-toggle input { accent-color: var(--accent); }
+.rad-map-frame { height: clamp(350px, 56vh, 660px); min-height: 350px; flex-basis: auto; }
+.rad-country-label { white-space: nowrap; color: var(--text); font: 650 11px var(--sans); letter-spacing: .045em; }
+.rad-country-label span { display: inline-block; transform: translate(-50%, -50%); text-shadow: 0 1px 5px var(--surface), 0 0 4px var(--surface); }
+.rad-map-marker { display: grid; place-items: center; }
+.rad-map-value { display: grid; place-items: center; min-width: 28px; min-height: 21px; padding: 0 3px; border-radius: 6px;
+  background: var(--reading-bg, var(--elevated)); color: var(--reading-text, var(--text)); border: 1px solid var(--surface);
+  font: 650 11px var(--mono); box-shadow: 0 1px 4px #101c2a66; }
+.rad-map-daily { border: 2px dashed var(--reading-text, var(--text)); border-radius: 3px; }
+.rad-map-dot { min-width: 9px; min-height: 9px; padding: 0; border-radius: 50%; }
+.rad-map-daily.rad-map-dot { border-width: 1px; border-radius: 2px; }
+.rad-map-review { outline: 2px solid #f0ad55; }
+.rad-map-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 10px 12px; font-size: 11px; color: var(--soft); }
+.rad-map-legend span { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
+.rad-map-legend i { width: 13px; height: 11px; border-radius: 3px; flex: 0 0 auto; border: 1px solid var(--border-strong); }
+.rad-map-legend .rad-legend-daily { border-style: dashed; background: var(--elevated); }
+.rad-map-legend .rad-legend-gap { background: var(--surface); }
+.rad-map-caption { margin: 0; padding: 0 12px 10px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.rad-area-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 9px; padding: 10px 12px 0; }
+.rad-area-card { border: 1px solid var(--border); border-radius: 8px; background: var(--bg); padding: 9px; color: var(--soft); font-size: 12px; }
+.rad-area-card h3 { margin: 0 0 5px; color: var(--text); font-size: 13px; font-weight: 650; }
+.rad-area-card strong { display: block; color: var(--text); font-size: 16px; }
+.rad-area-card p { margin: 3px 0; }
+.rad-area-card a { margin-top: 4px; }
 .map-accessible { padding: 12px 14px; color: var(--muted); border-top: 1px solid var(--border); }
 .map-accessible li { margin-top: 6px; }
 

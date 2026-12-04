@@ -10,12 +10,12 @@ from pydantic import TypeAdapter, ValidationError
 
 from backend.collectors.accreditation import AccreditationCheck, refresh_accreditation
 from backend.collectors.http import CollectionError, CollectorClient
-from backend.collectors.radiation import StationHistory, remember_radiation
+from backend.collectors.radiation import HOURLY_METHODS, StationHistory, remember_radiation
 from backend.collectors.runner import SourceCache, collect, is_warning_source
 from backend.configuration import ROOT, load_configuration
 from backend.intelligence.briefings import PRAGUE, build_briefings, statistics
 from backend.processors.events import StoredObservation, assemble_events
-from backend.validators.models import CoveragePoint, Event, Model, Observation, PublicSource, RadiationStation, Region, Snapshot, SourceMetrics, SourceState, Status, Utc
+from backend.validators.models import CoveragePoint, Event, Model, Observation, PublicSource, RadiationArea, RadiationStation, Region, Snapshot, SourceMetrics, SourceState, Status, Utc
 
 LOGGER = logging.getLogger(__name__)
 
@@ -31,6 +31,7 @@ class State(Model):
     coverage: dict[str, CoveragePoint] = {}
     accreditation: AccreditationCheck = AccreditationCheck()
     radiation: dict[str, StationHistory] = {}
+    radiation_daily: dict[str, list[RadiationArea]] = {}
 
 
 def read_state(path: Path, root: Path = ROOT) -> State:
@@ -117,14 +118,17 @@ def produce(
                         for key in new_cache.article_ids:
                             if key in state.records:
                                 state.records[key].last_seen = received_at
-                    elif source.method == "bfs-wfs":
+                    elif source.method in HOURLY_METHODS:
                         readings = cast(list[RadiationStation], records)
                         remember_radiation(state.radiation, readings, received_at)
                         state.radiation = {
                             key: history for key, history in state.radiation.items()
                             if history.latest.measured_at >= now - timedelta(days=7)
                         }
-                        state_info.item_count = len(readings)
+                        state_info.item_count = len({reading.id for reading in readings})
+                    elif source.method == "roshydromet-daily":
+                        state.radiation_daily[source.id] = cast(list[RadiationArea], records)
+                        state_info.item_count = len(records)
                     else:
                         metrics.received += len(records)
                         observations = [
@@ -139,8 +143,10 @@ def produce(
                     state.cache[source.id] = new_cache
                     state_info.last_success_at = received_at
                     state_info.availability = "healthy"
-                    if source.method in {"srti-turtle", "bfs-wfs"}:
+                    if source.method == "srti-turtle" or source.method in HOURLY_METHODS:
                         state_info.data_updated_at = new_cache.last_document_at
+                    if source.method == "roshydromet-daily":
+                        state_info.data_date = new_cache.last_document_day
                     state.last_success_at = received_at
                     state.collection_started_at = state.collection_started_at or received_at
                     metrics.successful += 1
@@ -154,7 +160,8 @@ def produce(
             if source.connector == "link_only":
                 state_info.availability = "link_only"
             if source.connector == "enabled" and state_info.last_success_at and (
-                now - state_info.last_success_at > timedelta(minutes=settings.stale_after_minutes)
+                now - state_info.last_success_at > timedelta(minutes=max(
+                    settings.stale_after_minutes, 2 * (source.update_target_minutes or 0)))
             ):
                 state_info.availability = "stale"
             if source.method == "srti-turtle" and state_info.availability == "healthy" and (
@@ -162,8 +169,12 @@ def produce(
                 or now - state_info.data_updated_at > timedelta(minutes=settings.stale_after_minutes)
             ):
                 state_info.availability = "stale"
-            if source.method == "bfs-wfs" and state_info.availability == "healthy" and (
+            if source.method in HOURLY_METHODS and state_info.availability == "healthy" and (
                 state_info.data_updated_at is None or now - state_info.data_updated_at > timedelta(hours=3)
+            ):
+                state_info.availability = "stale"
+            if source.method == "roshydromet-daily" and state_info.availability == "healthy" and (
+                state_info.data_date is None or state_info.data_date < now.date() - timedelta(days=2)
             ):
                 state_info.availability = "stale"
             state.sources[source.id] = state_info
@@ -215,4 +226,5 @@ def produce(
         statistics=statistics(events, alerts, now, state.collection_started_at, europe, list(state.coverage.values())),
         briefing=build_briefings(events, alerts, status, europe),
         radiation=[history.latest for _, history in sorted(state.radiation.items()) if history.latest.source_id in source_ids],
+        radiation_daily=[area for id_, areas in sorted(state.radiation_daily.items()) if id_ in source_ids for area in areas],
     )

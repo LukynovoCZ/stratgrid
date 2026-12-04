@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added a European radiation map with comparable hourly values from BfS and PAA, a separate dated western Russian summary, and a north/south comparison for Poland.
+- Hid weather warnings and transport by default while retaining user controls.
+- Audited the source registry, verified the automated parsers, and repaired the IAEA and UNODA reference links.
 - Added radiation measurements below Alerts, a cross-border map layer, and German BfS hourly station data with freshness, background and review indicators.
 - Added a nuclear and radiological safety category, SÚJB RSS collection, international reference sources and the reviewed Sarov case.
 - Added local category switches to the dashboard, news, archive, map and alerts.

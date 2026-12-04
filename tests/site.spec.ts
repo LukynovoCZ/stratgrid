@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import type { Dataset, EventRecord, RadiationStation } from '../frontend/src/types/data'
+import type { Dataset, EventRecord, RadiationArea, RadiationStation } from '../frontend/src/types/data'
 
 const snapshot: Dataset = JSON.parse(readFileSync('dist/api/v1/dashboard.json', 'utf8'))
 
@@ -10,6 +10,12 @@ async function open(page: Page, route = '') {
   await page.clock.setFixedTime(new Date(Date.parse(snapshot.status.generated_at) + 2000))
   await page.goto('./' + route)
   await expect(page.locator('h1')).toBeVisible()
+}
+
+async function showAllCategories(page: Page) {
+  await page.locator('.category-visibility-menu summary').click()
+  await page.getByRole('button', { name: 'Zapnout všechny kategorie' }).click()
+  await page.locator('.category-visibility-menu summary').click()
 }
 
 test('production build serves under a project subpath with data, district geometry and source links', async ({ page, request }) => {
@@ -28,7 +34,7 @@ test('production build serves under a project subpath with data, district geomet
   await page.getByRole('button', { name: 'Mapové vrstvy' }).click()
   await page.getByRole('button', { name: 'Přiblížit mapu' }).click()
   await page.getByRole('button', { name: 'Vrátit do výchozí oblasti' }).click()
-  const events = snapshot.events.filter(event => event.country === 'CZ')
+  const events = snapshot.events.filter(event => event.country === 'CZ' && !['weather-warnings', 'transport'].includes(event.category))
   if (events.length) {
     await page.locator('.latest-panel .news-row').first().click()
     await expect(page.getByRole('dialog', { name: 'Detail události' })).toBeVisible()
@@ -85,6 +91,7 @@ test('mobile navigation and map filters fit a 390 px viewport', async ({ page })
   await page.getByRole('dialog').getByRole('link', { name: 'Mapa', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Mapa', exact: true })).toBeVisible()
   await page.getByLabel('Výchozí oblast mapy').selectOption('EU')
+  await showAllCategories(page)
   await page.getByLabel('Kategorie', { exact: true }).selectOption('weather-warnings')
   await expect(page.getByRole('heading', { name: /Záznamy ve vybrané oblasti/ })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
@@ -95,6 +102,7 @@ test('a specific country combines with area and category filters', async ({ page
   expect(otherCountry).toBeTruthy()
   const expected = snapshot.events.filter(event => event.country === otherCountry)
   await open(page, '#/archive')
+  await showAllCategories(page)
   await page.getByLabel('Země', { exact: true }).selectOption(otherCountry!)
   await page.getByLabel('Období', { exact: true }).selectOption('0')
   await expect(page.getByRole('heading', { name: 'Počet záznamů · ' + expected.length })).toBeVisible()
@@ -222,6 +230,7 @@ test('destination search and manual pins include both sides of the Polish–Germ
   await page.route('**/api/v1/dashboard.json', route => route.fulfill({ json: { ...snapshot, events } }))
   await page.setViewportSize({ width: 390, height: 844 })
   await open(page, '#/map?country=PL')
+  await showAllCategories(page)
   await expect(page.getByLabel('Země', { exact: true })).toHaveValue('PL')
   const city = page.getByRole('searchbox', { name: 'Cílové město' })
   await city.fill('Zgorzelec')
@@ -292,24 +301,66 @@ test('radiation is linked below alerts and shows stations by pin radius across t
   await expect(readings).toHaveCount(0)
 })
 
-test('category switches filter news, persist on reload and can restore all categories', async ({ page }) => {
+test('default weather and transport filters migrate old preferences and keep later changes', async ({ page }) => {
   const stamp = snapshot.status.generated_at
   const common = { ...snapshot.events[0], country: 'CZ', region: null, district: null, published_at: stamp }
   const events = [
     { ...common, event_id: 'weather-test', title: 'Počasí pro zkoušku filtru', category: 'weather-warnings' },
+    { ...common, event_id: 'traffic-test', title: 'Doprava pro zkoušku filtru', category: 'transport' },
     { ...common, event_id: 'news-test', title: 'Bezpečnostní zpráva pro zkoušku filtru', category: 'internal-security' },
   ]
+  await page.addInitScript(() => {
+    const key = 'stratgrid.preferences.v1'
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ hiddenCategories: ['hybrid-threats'] }))
+  })
   await page.route('**/api/v1/dashboard.json', route => route.fulfill({ json: { ...snapshot, events, alerts: [] } }))
   await open(page)
-  await page.getByRole('checkbox', { name: 'Meteorologické výstrahy' }).uncheck()
+  await expect(page.getByRole('checkbox', { name: 'Meteorologické výstrahy' })).not.toBeChecked()
+  await expect(page.getByRole('checkbox', { name: 'Doprava' })).not.toBeChecked()
+  await expect(page.getByRole('checkbox', { name: 'Hybridní hrozby' })).not.toBeChecked()
   await page.getByRole('navigation').getByRole('link', { name: 'Zprávy', exact: true }).click()
-  await expect(page.getByRole('button', { name: events[1].title })).toBeVisible()
+  await expect(page.getByRole('button', { name: events[2].title })).toBeVisible()
   await expect(page.getByRole('button', { name: events[0].title })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: events[1].title })).toHaveCount(0)
   await page.reload()
   await page.locator('.category-visibility-menu summary').click()
   await expect(page.getByRole('checkbox', { name: 'Meteorologické výstrahy' })).not.toBeChecked()
   await page.getByRole('button', { name: 'Zapnout všechny kategorie' }).click()
   await expect(page.getByRole('button', { name: events[0].title })).toBeVisible()
+  await expect(page.getByRole('button', { name: events[1].title })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('button', { name: events[0].title })).toBeVisible()
+})
+
+test('European radiation map compares Polish stations, shows gaps and keeps Russian daily data separate', async ({ page }) => {
+  const stamp = snapshot.status.generated_at
+  const sample = (id: string, latitude: number, dose: number): RadiationStation => ({
+    id, name: id, country: 'PL', source_id: 'paa-radiation', geometry: { type: 'Point', coordinates: [19, latitude] },
+    measured_at: stamp, dose_usv_h: dose, baseline_usv_h: 0.06, validated: null, review: false,
+    source_url: 'https://monitoring.paa.gov.pl/maps-portal/',
+  })
+  const areas: RadiationArea[] = [{
+    id: 'ru-test', source_id: 'roshydromet-radiation', country: 'RU', bounds: [36, 54, 39, 56], measured_on: '2026-12-03',
+    station_count: 7, median_usv_h: 0.10, min_usv_h: 0.06, max_usv_h: 0.15, source_url: 'https://www.rpatyphoon.ru/ecomonitoring/',
+  }]
+  await page.route('**/api/v1/radiation.json', route => route.fulfill({ json: [
+    sample('Northern station', 54.3, 0.082), sample('Southern station', 50.2, 0.064),
+    { ...sample('Old northern station', 54.2, 0.50), measured_at: '2026-11-28T15:00:00Z' },
+  ] }))
+  await page.route('**/api/v1/radiation_daily.json', route => route.fulfill({ json: areas }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '#/radiation')
+  const overview = page.getByRole('region', { name: 'Radiační mapa Evropy a Ruska' })
+  await expect(overview.getByRole('group', { name: 'Polsko · sever' })).toContainText('82 nSv/h')
+  await expect(overview.getByRole('group', { name: 'Polsko · jih' })).toContainText('64 nSv/h')
+  await expect(overview.getByRole('group', { name: 'Česko' })).toContainText('Čerstvá měření v přehledu chybí')
+  await expect(overview.getByRole('group', { name: 'Evropské Rusko' })).toContainText('Denní souhrn oblastí · 1')
+  await expect(overview.locator('.rad-map-region')).toBeVisible()
+  await overview.getByRole('button', { name: 'Odchylka od pozadí' }).click()
+  await expect(overview.locator('.rad-map-region')).toHaveCount(0)
+  await expect(overview.getByText('Odchylka · nSv/h')).toBeVisible()
+  await overview.getByRole('button', { name: 'Česko a Polsko' }).click()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
 
 test('axe finds no WCAG A or AA violations in the dark and light dashboard', async ({ page }) => {

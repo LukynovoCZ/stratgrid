@@ -195,13 +195,13 @@ sources:
     allowed_hosts: [sujb.gov.cz]
     endpoint_checked_at: 2026-12-04T16:45:00Z
   - id: iaea
-    name: Mezinárodní agentura pro atomovou energii – jaderná bezpečnost na Ukrajině
+    name: Mezinárodní agentura pro atomovou energii – aktuality a jaderná bezpečnost
     short_name: MAAE / IAEA
     type: primary
-    homepage: https://www.iaea.org/newscenter/focus/ukraine
+    homepage: https://nucleus.iaea.org/sites/connect/lists/connectnews/idn.aspx
     method: manual
     languages: [en]
-    coverage: [UA, EU]
+    coverage: [UA, EU, WORLD]
     monitoring_topics: [nuclear-safety]
     usage: Verify reported nuclear facility incidents and the public safety effects of off-site power loss.
     connector: link_only
@@ -250,7 +250,7 @@ sources:
     name: OSN – jaderné odzbrojení a nešíření
     short_name: OSN
     type: primary
-    homepage: https://www.un.org/en/peaceandsecurity/what-nuclear-disarmament
+    homepage: https://disarmament.unoda.org/en/our-work/weapons-mass-destruction/nuclear-weapons
     method: manual
     languages: [en]
     coverage: [WORLD]
@@ -281,7 +281,8 @@ sources:
     languages: [en]
     coverage: [EU, WORLD]
     monitoring_topics: [nuclear-safety]
-    usage: Reviewed article links. Attribute each claim to the original reporting or named institution as appropriate.
+    terms_url: https://edition.cnn.com/terms
+    usage: Reviewed article links. CNN terms restrict automated data gathering. Attribute each claim to its original source.
     connector: link_only
     source_trust: attributed
   - id: ap-world
@@ -315,15 +316,40 @@ sources:
     short_name: PAA
     type: measurement
     homepage: https://monitoring.paa.gov.pl/maps-portal/
-    method: manual
+    endpoint: https://monitoring.paa.gov.pl/geoserver/ows?service=WFS&version=2.0.0&request=GetCapabilities
+    method: paa-wfs
     languages: [pl]
     coverage: [PL]
     monitoring_topics: [radiation]
-    usage: Official Polish map with permanent monitor readings.
-    connector: link_only
+    update_target_minutes: 60
+    terms_url: https://www.gov.pl/web/paa/ponowne-wykorzystanie-informacji-publicznej
+    usage: Hourly gamma dose rate from the official PMS export. The WFS timestamps include UTC. Attribute PAA and preserve observation times.
+    license: CC BY 3.0 PL
+    connector: enabled
     source_trust: authoritative
     origin_group: paa
     country: PL
+    allowed_hosts: [monitoring.paa.gov.pl]
+    endpoint_checked_at: 2026-12-04T17:12:00Z
+  - id: roshydromet-radiation
+    name: Rosgidromet – denní měření gama v evropské části Ruska
+    short_name: Rosgidromet / NPO Tajfun
+    type: measurement
+    homepage: https://www.rpatyphoon.ru/ecomonitoring/
+    endpoint: https://www.rpatyphoon.ru/ecomonitoring/
+    method: roshydromet-daily
+    languages: [multiple]
+    coverage: [RU]
+    monitoring_topics: [radiation]
+    update_target_minutes: 360
+    terms_url: https://www.meteorf.gov.ru/documents/6/25/full/
+    usage: Public environmental gamma measurements. Summarize the last reported reading per site by grid cell and retain the publisher's date. The daily files have no time-zone metadata.
+    connector: enabled
+    source_trust: attributed
+    origin_group: roshydromet
+    country: RU
+    allowed_hosts: [www.rpatyphoon.ru]
+    endpoint_checked_at: 2026-12-04T17:09:00Z
   - id: eurdep
     name: Evropská komise – EURDEP
     short_name: EURDEP

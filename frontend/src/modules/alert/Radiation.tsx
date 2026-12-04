@@ -1,5 +1,5 @@
 import { Radiation } from 'lucide-react'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useUi } from '../../components/context'
 import { Empty, EventTime, LinkAction, PageHeading, PanelHeading, SourceLink } from '../../components/Ui'
 import { EventRows } from '../../components/EventRows'
@@ -8,6 +8,8 @@ import { countryName, hour, millis } from '../../services/data'
 import type { Dataset, DataSource, RadiationStation } from '../../types/data'
 import { pointDistance } from '../map/nearby'
 import { gammaRate, radiationFresh, useRadiation } from './radiationData'
+
+const RadiationMap = lazy(() => import('./RadiationMap').then(module => ({ default: module.RadiationMap })))
 
 function coincidentReadings(stations: RadiationStation[], now: number) {
   const elevated = stations.filter(station => station.review && radiationFresh(station, now))
@@ -38,8 +40,8 @@ export function RadiationReadings({ stations, failed, sources, selectedId }: {
   return <section className="panel prose-panel page-section" aria-label={t('radiation')}>
     <PanelHeading title={text('Stanice a dávkový příkon gama', 'Stations and gamma dose rate')} icon={<Radiation size={18} />} />
     <div>
-      <p>{text('Automatická vrstva aktuálně pokrývá německou síť BfS. U dalších zemí použij odkazy na původní mapy.',
-        'The automated layer currently covers the German BfS network. For other countries use the original maps below.')}</p>
+      <p>{text('Hodinová měření pocházejí z německé sítě BfS a polské sítě PMS. Další měření najdeš na mapách provozovatelů.',
+        'Hourly measurements come from Germany’s BfS and Poland’s PMS network. The original maps provide more coverage.')}</p>
       {failed && <p role="status">{text('Aktualizace se nezdařila. U dostupných údajů zkontroluj čas měření.',
         'The refresh failed. Check the observation times on any available readings.')}</p>}
       {stations && <p>{text('Stanice s měřením za poslední 3 hodiny', 'Stations reporting in the past 3 hours')} · {available} / {stations.length}</p>}
@@ -65,8 +67,9 @@ export function RadiationReadings({ stations, failed, sources, selectedId }: {
             </div>
             <div>
               <strong>{gammaRate(station.dose_usv_h, locale)}</strong>
-              <p><EventTime value={station.measured_at} /> · {!fresh ? t('stale') : station.validated
-                ? text('Zkontrolováno zdrojem', 'Checked by provider') : text('Předběžné měření', 'Provisional reading')}</p>
+              <p><EventTime value={station.measured_at} /> · {!fresh ? t('stale') : station.validated === null
+                ? text('Zdroj neuvádí kontrolu', 'Provider quality check unspecified') : station.validated
+                  ? text('Zkontrolováno zdrojem', 'Checked by provider') : text('Předběžné měření', 'Provisional reading')}</p>
             </div>
             <div>
               {station.baseline_usv_h === null ? <p>{text('Pozadí se zatím sbírá', 'Background is being collected')}</p> : <>
@@ -85,15 +88,16 @@ export function RadiationReadings({ stations, failed, sources, selectedId }: {
         <li key={source.id}><SourceLink href={source.homepage}>{source.short_name}</SourceLink></li>)}</ul>
       <p>{text('Odchylku může ovlivnit například déšť. O příčině rozhoduje odborné posouzení. Údaje slouží k orientaci.',
         'Factors such as rain can affect readings. Determining the cause requires expert assessment. The data are informational.')}</p>
-      <p>{text('Zdroj automatických dat', 'Automated data source')} · Bundesamt für Strahlenschutz ·{' '}
-        <SourceLink href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</SourceLink> · {text('zpracováno STRATGRID', 'processed by STRATGRID')}</p>
+      <p>Bundesamt für Strahlenschutz · <SourceLink href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</SourceLink> ·{' '}
+        Państwowa Agencja Atomistyki (PMS) · <SourceLink href="https://www.gov.pl/web/paa/ponowne-wykorzystanie-informacji-publicznej">CC BY 3.0 PL</SourceLink> ·{' '}
+        {text('zpracováno STRATGRID', 'processed by STRATGRID')}</p>
     </div>
   </section>
 }
 
 export function RadiationPage({ data }: { data: Dataset }) {
   const { preferences, t, text } = useUi()
-  const { stations, failed } = useRadiation(true)
+  const { stations, failed, daily, dailyFailed } = useRadiation(true, true)
   const related = data.events.filter(event => event.category === 'nuclear-safety')
   const keywords = data.categories.find(category => category.id === 'nuclear-safety')?.rules ?? []
   const relatedSources = data.sources.filter(source => source.monitoring_topics?.includes('nuclear-safety'))
@@ -102,7 +106,11 @@ export function RadiationPage({ data }: { data: Dataset }) {
     <PageHeading title={t('radiation')} description={text(
       'Porovnej aktuální měření gama záření, jejich stáří a běžné pozadí jednotlivých stanic.',
       'Compare current gamma dose rates, observation times and each station’s usual background.',
-    )} action={<a className="button" href={routeLink('map', { scope: 'DE', radiation: '1' })}>{t('mapView')}</a>} />
+    )} action={<a className="button" href={routeLink('map', { scope: 'EU', radiation: '1' })}>{t('mapView')}</a>} />
+    <Suspense fallback={<section className="panel map-loading"><Empty>{t('loading')}</Empty></section>}>
+      <RadiationMap stations={stations} daily={daily} sources={data.sources} failed={failed} dailyFailed={dailyFailed} />
+    </Suspense>
+    <RadiationReadings stations={stations} failed={failed} sources={data.sources} />
     <section className="panel page-section">
       <PanelHeading title={text('Jaderná a radiační bezpečnost', 'Nuclear and radiological safety')}
         action={<LinkAction href={routeLink('news', { scope: 'WORLD', category: 'nuclear-safety' })}>{t('allNews')}</LinkAction>} />
@@ -110,7 +118,6 @@ export function RadiationPage({ data }: { data: Dataset }) {
         'You have turned off this category. You can enable it in News.')}</Empty>
         : <EventRows data={data} events={related.slice(0, 5)} />}
     </section>
-    <RadiationReadings stations={stations} failed={failed} sources={data.sources} />
     <section className="panel prose-panel page-section">
       <PanelHeading title={text('Zdroje bezpečnostních zpráv', 'Safety reporting sources')} />
       <div>

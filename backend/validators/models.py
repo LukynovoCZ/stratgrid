@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from enum import StrEnum
 from typing import Annotated, Literal
 
@@ -83,7 +83,8 @@ class Source(Model):
     type: Literal["primary", "secondary", "measurement", "aggregator"]
     homepage: HttpUrl
     endpoint: HttpUrl | None = None
-    method: Literal["cap-directory", "rss", "gdacs-rss", "meteoalarm-atom", "usgs-geojson", "srti-turtle", "bfs-wfs", "manual"]
+    method: Literal["cap-directory", "rss", "gdacs-rss", "meteoalarm-atom", "usgs-geojson", "srti-turtle", "bfs-wfs",
+                    "paa-wfs", "roshydromet-daily", "manual"]
     languages: list[SourceLanguage]
     coverage: list[str]
     monitoring_topics: list[Identifier] = []
@@ -112,6 +113,7 @@ class SourceState(Model):
     availability: Availability = "pending"
     last_success_at: Utc | None = None
     data_updated_at: Utc | None = None
+    data_date: date | None = None
     last_attempt_at: Utc | None = None
     last_error_at: Utc | None = None
     last_error: str | None = None
@@ -360,10 +362,32 @@ class RadiationStation(Model):
     geometry: Point
     measured_at: Utc
     dose_usv_h: GammaRate
-    validated: bool
+    validated: bool | None
     source_url: HttpUrl
     baseline_usv_h: GammaRate | None = None
     review: bool = False
+
+
+class RadiationArea(Model):
+    id: Identifier
+    source_id: Identifier
+    country: CountryCode
+    bounds: tuple[float, float, float, float]
+    measured_on: date
+    station_count: Annotated[int, Field(ge=3)]
+    median_usv_h: GammaRate
+    min_usv_h: GammaRate
+    max_usv_h: GammaRate
+    source_url: HttpUrl
+
+    @model_validator(mode="after")
+    def valid_area(self) -> "RadiationArea":
+        west, south, east, north = self.bounds
+        if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
+            raise ValueError("Invalid WGS84 bounds")
+        if not self.min_usv_h <= self.median_usv_h <= self.max_usv_h:
+            raise ValueError("Invalid observed range")
+        return self
 
 
 class Snapshot(Model):
@@ -377,6 +401,7 @@ class Snapshot(Model):
     categories: list[Category]
     status: Status
     radiation: list[RadiationStation] = []
+    radiation_daily: list[RadiationArea] = []
 
     @model_validator(mode="after")
     def references(self) -> "Snapshot":
@@ -389,6 +414,7 @@ class Snapshot(Model):
             or len(categories) != len(self.categories)
             or len({alert.alert_id for alert in self.alerts}) != len(self.alerts)
             or len({station.id for station in self.radiation}) != len(self.radiation)
+            or len({area.id for area in self.radiation_daily}) != len(self.radiation_daily)
         ):
             raise ValueError("Duplicate public IDs")
         if any(
@@ -396,7 +422,7 @@ class Snapshot(Model):
             for event in self.events
         ):
             raise ValueError("Unknown category or article publisher")
-        if any(station.source_id not in sources for station in self.radiation):
+        if any(record.source_id not in sources for record in [*self.radiation, *self.radiation_daily]):
             raise ValueError("Unknown radiation publisher")
         for alert in self.alerts:
             event = events.get(alert.event_id)

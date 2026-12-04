@@ -11,7 +11,7 @@ from backend.collectors.accreditation import AccreditationCheck, MINISTRY, refre
 from backend.collectors.feeds import parse_gdacs, parse_rss
 from backend.collectors.http import CollectionError, CollectorClient, allow_url
 from backend.collectors.parsing import safe_xml
-from backend.collectors.radiation import parse_bfs, remember_radiation
+from backend.collectors.radiation import latest_russian_report, parse_bfs, parse_paa, parse_russian_regions, remember_radiation
 from backend.collectors.traffic import parse_srti
 from backend.collectors.weather import latest_cap_url, parse_cap, parse_meteoalarm
 from backend.configuration import ROOT, load_configuration
@@ -45,6 +45,49 @@ def bfs_fixture(measured_at, value=0.1, *, quality=1, unit="µSv/h"):
                        "duration": "1h", "nuclide": "Gamma-ODL-Brutto", "validated": quality,
                        "end_measure": measured_at.isoformat(), "value": value},
     }]}
+
+
+def paa_fixture(measured_at):
+    return {"type": "FeatureCollection", "features": [{
+        "geometry": {"type": "Point", "coordinates": [18.55, 54.52]},
+        "properties": {"stacja": "Gdynia example", "d_pocz_pom": (measured_at - timedelta(hours=1)).isoformat(),
+                       "d_kon_pom": measured_at.isoformat(), "moc_dawki": 0.073},
+    }]}
+
+
+RUSSIAN_INDEX = b'<a href="20/gamma_2026.11.28.csv">28.11</a><a href="20/gamma_2026.11.29.csv">29.11</a>'
+RUSSIAN_DATA = (
+    "Наименование;ИД Геообъекта;Широта;Долгота;Дата и время;Мощность дозы гамма-излучения, мкЗв/ч\n"
+    "Example A;11;55.1;36.7;28.11.2026 10:00;0.08\n"
+    "Example A;11;55.1;36.7;28.11.2026 11:00;0.10\n"
+    "Example B;12;55.2;36.8;28.11.2026 11:00;0.12\n"
+    "Example C;13;55.3;36.9;28.11.2026 11:00;0.14\n"
+    "Example east;14;61.2;84.7;28.11.2026 11:00;0.20\n"
+).encode("cp1251")
+
+
+def test_paa_parses_hourly_utc_readings_without_inventing_quality():
+    source = SOURCE["paa-radiation"]
+    first, = parse_paa(json.dumps(paa_fixture(NOW)).encode(), source, NOW)
+    next_stamp = NOW + timedelta(hours=1)
+    second, = parse_paa(json.dumps(paa_fixture(next_stamp)).encode(), source, next_stamp)
+    assert first.id == second.id and first.geometry.coordinates == (18.55, 54.52)
+    assert first.measured_at == NOW and first.validated is None
+    broken = paa_fixture(NOW)
+    broken["features"][0]["properties"]["d_kon_pom"] = NOW.replace(tzinfo=None).isoformat()
+    with pytest.raises(CollectionError):
+        parse_paa(json.dumps(broken).encode(), source, NOW)
+
+
+def test_russian_daily_report_uses_completed_day_and_only_coarse_cell_statistics():
+    source = SOURCE["roshydromet-radiation"]
+    day, url = latest_russian_report(RUSSIAN_INDEX, str(source.endpoint), NOW.date())
+    assert day == NOW.date() - timedelta(days=1)
+    assert url.endswith("/20/gamma_2026.11.28.csv")
+    area, = parse_russian_regions(RUSSIAN_DATA, source, day, url)
+    assert area.bounds == (36, 54, 39, 56) and area.station_count == 3
+    assert area.measured_on == day and area.min_usv_h == 0.10 and area.median_usv_h == 0.12
+    assert "Example" not in area.model_dump_json()
 
 
 def test_radiation_requires_valid_units_and_consecutive_checked_readings_against_station_background():
@@ -323,6 +366,11 @@ def test_collection_keeps_last_good_records_on_source_failure_and_uses_etag(monk
             return httpx.Response(404)
         if request.url.host == "www.imis.bfs.de":
             return httpx.Response(200, json=bfs_fixture(NOW))
+        if request.url.host == "monitoring.paa.gov.pl":
+            assert request.url.params.get("count") == "1000"
+            return httpx.Response(200, json=paa_fixture(NOW))
+        if request.url.host == "www.rpatyphoon.ru":
+            return httpx.Response(200, content=RUSSIAN_INDEX if path == str(SOURCE["roshydromet-radiation"].endpoint) else RUSSIAN_DATA)
         if request.url.host == "sujb.gov.cz":
             return httpx.Response(200, content=SUJB_RSS)
         if path == str(SOURCE["chmi-cap"].endpoint):
@@ -345,14 +393,15 @@ def test_collection_keeps_last_good_records_on_source_failure_and_uses_etag(monk
 
     transport = httpx.MockTransport(reply)
     first = produce(state, NOW, transport=transport)
-    assert first.status.healthy_connectors == 7
-    assert len(first.radiation) == 1 and not any(event.sources[0].source_id == "bfs-odl" for event in first.events)
+    assert first.status.healthy_connectors == 9
+    assert {row.country for row in first.radiation} == {"DE", "PL"}
+    assert first.radiation_daily[0].country == "RU" and not any(event.sources[0].source_id == "bfs-odl" for event in first.events)
     assert any(is_active(alert, NOW) for alert in first.alerts)
     error = True
     second = produce(state, NOW + timedelta(minutes=31), transport=transport)
-    assert second.status.healthy_connectors == 6
+    assert second.status.healthy_connectors == 8
     assert second.status.metrics.not_modified == 2
-    assert second.statistics.coverage_daily[-1].healthy == 6
+    assert second.statistics.coverage_daily[-1].healthy == 8
     assert second.statistics.windows[0].by_region["CZ020"] == 2
     gdacs_status = next(source for source in second.sources if source.id == "gdacs")
     assert gdacs_status.last_success_at == NOW

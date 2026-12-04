@@ -43,6 +43,34 @@ categories:
     icon: siren
     color: '#F69376'
     rules: [mimořádná událost, zásah hasičů, major incident]
+  - id: nuclear-safety
+    name: {cs: Jaderná a radiační bezpečnost, en: Nuclear and radiological safety}
+    description: {cs: Veřejná měření a oznámení o radiačních incidentech a jaderné bezpečnosti., en: Public measurements and reporting on radiological incidents and nuclear safety.}
+    icon: radar
+    color: '#91CAB2'
+    subcategories: [radiological-incident, nuclear-facility-incident, power-plant-attack, reported-weapon-test, nuclear-threat]
+    rules:
+      - únik radioaktivních látek
+      - zvýšená radiace
+      - radiační havárie
+      - radiační situace
+      - incident v jaderném
+      - útok na jadernou elektrárnu
+      - ostřelování elektrárny
+      - výpadek vnějšího napájení
+      - jaderná zkouška
+      - test balistické rakety
+      - hrozba použitím jaderných zbraní
+      - radiological emergency
+      - radioactive release
+      - attack on a power plant
+      - nuclear facility incident
+      - loss of off-site power
+      - nuclear test
+      - ballistic missile test
+      - nuclear threat
+      - radiologischer Notfall
+      - próba jądrowa
   - id: infrastructure
     name: {cs: Kritická infrastruktura, en: Critical infrastructure}
     description: {cs: Veřejné informace a agregované dopady přerušení služeb., en: Public information and aggregate effects of service disruption.}

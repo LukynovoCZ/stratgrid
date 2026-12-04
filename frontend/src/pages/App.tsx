@@ -11,6 +11,7 @@ import { useDataset } from '../hooks/useDataset'
 import { usePreferences } from '../hooks/preferences'
 import { routeLink, useRoute } from '../hooks/useRoute'
 import { Alerts } from '../modules/alert/Alerts'
+import { RadiationPage } from '../modules/alert/Radiation'
 import { EventBrowser, useSearch } from '../modules/archive/EventBrowser'
 import { Trends } from '../modules/archive/Trends'
 import { CrimeMonitor } from '../modules/archive/CrimeMonitor'
@@ -65,6 +66,7 @@ function Page({ route, params, data, configuration, failed, refresh }: {
     case 'archive':
     case 'cyber': return <EventBrowser data={data} params={params} mode={route} />
     case 'alerts': return <Alerts data={data} params={params} />
+    case 'radiation': return <RadiationPage data={data} />
     case 'briefing': return <Brief data={data} />
     case 'trends': return <Trends data={data} />
     case 'szs': return <Szs data={data} />

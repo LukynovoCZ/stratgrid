@@ -28,6 +28,19 @@ DIA's official newsroom is a public link for state digital service announcements
 
 The national MUNIPOLIS noticeboard is the registry's source for general Czech municipal notices. It is available for public review and includes syndicated material. Cite the issuing authority when MUNIPOLIS republishes a notice. No public RSS or documented collection endpoint was verified on 3 December 2026. [MUNIPOLIS noticeboard](https://vitejte.munipolis.cz/)
 
+## Radiation measurements
+
+The German Federal Office for Radiation Protection provides hourly ambient gamma dose rates through its documented public WFS. STRATGRID preserves the provider's station ID, measurement time, unit and quality flag. Displayed records and background calculations attribute the provider and carry the German data licence with an indication that STRATGRID processed them. [BfS WFS guide](https://odlinfo.bfs.de/SharedDocs/Downloads/ODL/DE/datenbereitstellung.pdf?__blob=publicationFile&v=4) · [BfS terms](https://www.imis.bfs.de/geoportal/resources/sitepolicy.html) · [Gamma ODL metadata](https://www.govdata.de/suche/daten/messdaten-gamma-odl-station-rannungen50b2b?ids=d8f76552-2d50-4e0f-8fdd-cd37cd595061) · [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)
+
+MonRaS, SÚRO, PAA, EURDEP and Safecast are linked for manual cross-checks. The same national station can appear in both national and EURDEP maps. The EURDEP provider requires written consent for reuse. BfS data are the first automated coverage and currently apply to Germany. [SÚRO measurement index](https://rmu.suro.cz/vysledky-mereni) · [PAA map](https://monitoring.paa.gov.pl/maps-portal/) · [EURDEP terms](https://remap.jrc.ec.europa.eu/Consent/Simple.aspx) · [Safecast data](https://safecast.org/data/)
+
+The official SÚJB RSS is polled for nuclear and radiological safety notices. The parser reads public titles, publication times and same-origin links. Reviewed cases replace the notice for the same URL with the linked evidence and an original summary. Contemporary coverage of incidents at power plants, nuclear tests, missile launches and nuclear threats can also be checked through the named public sources below. A missile launch, hostile statement or power outage is distinct from a confirmed nuclear detonation or release. [SÚJB RSS disclosure](https://sujb.gov.cz/fileadmin/sujb/docs/styk-s-verejnosti/2025/2025-04-28-zadost-odpoved.pdf) · [IAEA Ukraine](https://www.iaea.org/newscenter/focus/ukraine) · [CTBTO](https://www.ctbto.org/our-work/detecting-nuclear-tests)
+
+- Published coverage of civilian impacts caused by attacks on energy infrastructure. [UN Human Rights Monitoring Mission](https://ukraine.ohchr.org/en/Protection-of-Civilians-in-Armed-Conflict-October-2026)
+- Example of a public attributed statement on reports of regional missile launches. [Japan Ministry of Defense](https://www.mod.go.jp/en/article/2026/09/e3817935d3a8592031d9bf8e8afa45b5b344ead0.html)
+- Research on strategic nuclear risk and political rhetoric. [SIPRI Yearbook](https://www.sipri.org/media/press-release/2026/increasing-focus-nuclear-weapons-amid-heightened-escalation-risks-new-sipri-yearbook-out-now)
+- Example of a regulator stating what domestic monitors observed while foreign claims remained unverified. [SÚJB on Sarov](https://sujb.gov.cz/aktualne/detail/aktualni-informace-k-udalosti-v-jadernem-vyzkumnem-centru-v-ruskem-sarove)
+
 ## Violent crime monitoring
 
 | View | Newsrooms for editorial review | Primary sources for verification |

@@ -4,9 +4,10 @@ from typing import Callable
 
 from backend.collectors.feeds import parse_gdacs, parse_rss, parse_usgs
 from backend.collectors.http import CollectionError, CollectorClient, Download
+from backend.collectors.radiation import parse_bfs
 from backend.collectors.traffic import parse_srti
 from backend.collectors.weather import latest_cap_url, parse_bulletin, parse_meteoalarm
-from backend.validators.models import Model, Observation, PublicSource, Source, Utc
+from backend.validators.models import Model, Observation, PublicSource, RadiationStation, Source, Utc
 
 
 class CacheEntry(Model):
@@ -26,7 +27,7 @@ class SourceCache(Model):
 
 def collect(
     source: Source, client: CollectorClient, cache: SourceCache, now: datetime, orp: dict, iso_codes: dict, map_dir: Path,
-) -> tuple[list[Observation] | None, SourceCache]:
+) -> tuple[list[Observation] | list[RadiationStation] | None, SourceCache]:
     if source.endpoint is None:
         raise CollectionError("Source has no data endpoint")
     cache = cache.model_copy(deep=True)
@@ -63,6 +64,13 @@ def collect(
         return details.observations, cache
     if source_document.body is None:
         return None, cache
+    if source.method == "bfs-wfs":
+        readings = parse_bfs(source_document.body, source, now)
+        newest = max(station.measured_at for station in readings)
+        if cache.last_document_at and newest < cache.last_document_at:
+            raise CollectionError("BfS feed returned an older snapshot")
+        cache.last_document_at = newest
+        return readings, cache
     parsers: dict[str, Callable[[bytes], list[Observation]]] = {
         "gdacs-rss": lambda body: parse_gdacs(body, source, iso_codes),
         "meteoalarm-atom": lambda body: parse_meteoalarm(body, source),

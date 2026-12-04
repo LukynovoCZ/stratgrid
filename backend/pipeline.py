@@ -3,17 +3,19 @@ from datetime import UTC, datetime, timedelta
 import json
 import logging
 from pathlib import Path
+from typing import cast
 
 import httpx
 from pydantic import TypeAdapter, ValidationError
 
 from backend.collectors.accreditation import AccreditationCheck, refresh_accreditation
 from backend.collectors.http import CollectionError, CollectorClient
+from backend.collectors.radiation import StationHistory, remember_radiation
 from backend.collectors.runner import SourceCache, collect, is_warning_source
 from backend.configuration import ROOT, load_configuration
 from backend.intelligence.briefings import PRAGUE, build_briefings, statistics
 from backend.processors.events import StoredObservation, assemble_events
-from backend.validators.models import CoveragePoint, Event, Model, Observation, PublicSource, Region, Snapshot, SourceMetrics, SourceState, Status, Utc
+from backend.validators.models import CoveragePoint, Event, Model, Observation, PublicSource, RadiationStation, Region, Snapshot, SourceMetrics, SourceState, Status, Utc
 
 LOGGER = logging.getLogger(__name__)
 
@@ -28,6 +30,7 @@ class State(Model):
     last_attempt_at: Utc | None = None
     coverage: dict[str, CoveragePoint] = {}
     accreditation: AccreditationCheck = AccreditationCheck()
+    radiation: dict[str, StationHistory] = {}
 
 
 def read_state(path: Path, root: Path = ROOT) -> State:
@@ -86,11 +89,14 @@ def produce(
     public_sources = []
     source_ids = {source.id for source in sources}
     curated = root / "config/editorial.json"
+    reviewed_urls: dict[str, str] = {}
     if curated.exists():
         editorial = TypeAdapter(list[Observation]).validate_json(curated.read_bytes())
         if any(record.article.source_id not in source_ids for record in editorial):
             raise ValueError("Unregistered publisher in reviewed editorial items")
-        remember(state, [record for record in editorial if not record.article.published_at or record.article.published_at <= now], now)
+        eligible = [record for record in editorial if not record.article.published_at or record.article.published_at <= now]
+        reviewed_urls = {str(record.article.url): record.article.article_id for record in eligible}
+        remember(state, eligible, now)
     with httpx.Client(timeout=settings.network.timeout_seconds, transport=transport) as http:
         client = CollectorClient(settings.network, http)
         for source in sources:
@@ -111,22 +117,29 @@ def produce(
                         for key in new_cache.article_ids:
                             if key in state.records:
                                 state.records[key].last_seen = received_at
+                    elif source.method == "bfs-wfs":
+                        readings = cast(list[RadiationStation], records)
+                        remember_radiation(state.radiation, readings, received_at)
+                        state.radiation = {
+                            key: history for key, history in state.radiation.items()
+                            if history.latest.measured_at >= now - timedelta(days=7)
+                        }
+                        state_info.item_count = len(readings)
                     else:
                         metrics.received += len(records)
-                        records = [
-                            record for record in records if not record.article.published_at
-                            or record.article.published_at <= now + timedelta(minutes=5)
+                        observations = [
+                            record for record in cast(list[Observation], records) if str(record.article.url) not in reviewed_urls
+                            and (not record.article.published_at or record.article.published_at <= now + timedelta(minutes=5))
                         ]
-                        records.sort(key=lambda record: record.article.published_at or datetime.min.replace(tzinfo=UTC), reverse=True)
+                        observations.sort(key=lambda record: record.article.published_at or datetime.min.replace(tzinfo=UTC), reverse=True)
                         if source.method == "cap-directory":
-                            supersede(state, source.id, records, new_cache, received_at)
-                        records = records[:settings.max_source_items]
-                        new_cache.article_ids = remember(state, records, received_at)
+                            supersede(state, source.id, observations, new_cache, received_at)
+                        new_cache.article_ids = remember(state, observations[:settings.max_source_items], received_at)
                         state_info.item_count = len(new_cache.article_ids)
                     state.cache[source.id] = new_cache
                     state_info.last_success_at = received_at
                     state_info.availability = "healthy"
-                    if source.method == "srti-turtle":
+                    if source.method in {"srti-turtle", "bfs-wfs"}:
                         state_info.data_updated_at = new_cache.last_document_at
                     state.last_success_at = received_at
                     state.collection_started_at = state.collection_started_at or received_at
@@ -149,6 +162,10 @@ def produce(
                 or now - state_info.data_updated_at > timedelta(minutes=settings.stale_after_minutes)
             ):
                 state_info.availability = "stale"
+            if source.method == "bfs-wfs" and state_info.availability == "healthy" and (
+                state_info.data_updated_at is None or now - state_info.data_updated_at > timedelta(hours=3)
+            ):
+                state_info.availability = "stale"
             state.sources[source.id] = state_info
             public_sources.append(PublicSource(**source.model_dump(), **state_info.model_dump()))
         if network and check_accreditation:
@@ -158,6 +175,9 @@ def produce(
     threshold = now - timedelta(days=settings.archive_days * 2)
     active_or_recent = []
     for item in state.records.values():
+        article = item.record.article
+        if reviewed_urls.get(str(article.url), article.article_id) != article.article_id:
+            continue
         warning = item.record.warning
         relevant_at = item.record.article.published_at or item.first_seen
         warning_in_progress = warning and warning.state in {"issued", "updated"} and (
@@ -194,4 +214,5 @@ def produce(
         events=events, alerts=alerts, sources=public_sources, status=status, categories=categories, regions=regions,
         statistics=statistics(events, alerts, now, state.collection_started_at, europe, list(state.coverage.values())),
         briefing=build_briefings(events, alerts, status, europe),
+        radiation=[history.latest for _, history in sorted(state.radiation.items()) if history.latest.source_id in source_ids],
     )

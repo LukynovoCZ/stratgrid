@@ -1,8 +1,9 @@
 import { Activity, ArrowRight, CalendarDays, CircleHelp, ClipboardList, Database, LineChart, Newspaper, Radar, ShieldAlert, TrendingUp } from 'lucide-react'
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { useUi } from '../../components/context'
+import { CategoryVisibility } from '../../components/CategoryVisibility'
 import { NewsRows } from '../../components/EventRows'
-import { CategoryIcon, Empty, EventTime, LinkAction, PageHeading, PanelHeading, ScopeShortcuts } from '../../components/Ui'
+import { Empty, EventTime, LinkAction, PageHeading, PanelHeading, ScopeShortcuts } from '../../components/Ui'
 import { scopeLabels } from '../../config/navigation'
 import { routeLink } from '../../hooks/useRoute'
 import { currentAlert, hour, millis, number, publishedTime, scopedEvents, statusFresh, time } from '../../services/data'
@@ -27,6 +28,8 @@ export function Dashboard({ data, configuration, forcedScope }: { data: Dataset;
   const [chartPeriod, setChartPeriod] = useState(preferences.period === 1 ? 7 : preferences.period)
   const scope = forcedScope ?? preferences.scope
   const events = scopedEvents(data, scope, preferences, true)
+  const categoryCounts = new Map<string, number>()
+  for (const event of events) categoryCounts.set(event.category, (categoryCounts.get(event.category) ?? 0) + 1)
   const eventIds = new Set(events.map(event => event.event_id))
   const scopeAlerts = data.alerts.filter(alert => eventIds.has(alert.event_id))
   const active = scopeAlerts.filter(alert => currentAlert(alert, now) === 'active')
@@ -123,12 +126,7 @@ export function Dashboard({ data, configuration, forcedScope }: { data: Dataset;
     {(modules.has('categories') || modules.has('changes')) && <div className="overview-grid second-grid">
       {modules.has('categories') && <section className="panel">
         <PanelHeading title={t('allCategories')} icon={<Radar size={18} />} />
-        <div className="dashboard-categories">
-          {data.categories.map(category => <a key={category.id} href={routeLink('news', { scope, category: category.id })}>
-            <CategoryIcon category={category} size={15} /><span>{category.name[locale]}</span>
-            <b>{events.filter(event => event.category === category.id).length}</b>
-          </a>)}
-        </div>
+        <CategoryVisibility categories={data.categories} counts={categoryCounts} scope={scope} />
       </section>}
       {modules.has('changes') && <section className="panel">
         <PanelHeading title={t('changes')} icon={<Activity size={18} />} />

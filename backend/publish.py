@@ -10,7 +10,7 @@ from pydantic import BaseModel, TypeAdapter
 
 from backend.configuration import Settings
 from backend.processors.events import is_active
-from backend.validators.models import Alert, Briefing, Category, Event, PublicSource, Region, Snapshot, SourceArticle, Statistics, Status
+from backend.validators.models import Alert, Briefing, Category, Event, PublicSource, RadiationStation, Region, Snapshot, SourceArticle, Statistics, Status
 
 
 def json_bytes(data) -> bytes:
@@ -56,7 +56,7 @@ def feeds(snapshot: Snapshot, entries: Iterable[Alert | Event], base_url: str, a
 API_SCHEMAS = {
     "events": list[Event], "alerts": list[Alert], "sources": list[PublicSource],
     "statistics": Statistics, "briefing": list[Briefing], "regions": list[Region], "status": Status,
-    "articles": list[SourceArticle], "categories": list[Category], "dashboard": Snapshot,
+    "articles": list[SourceArticle], "categories": list[Category], "radiation": list[RadiationStation], "dashboard": Snapshot,
 }
 
 
@@ -73,7 +73,7 @@ def export_snapshot(snapshot: Snapshot, settings: Settings, output: Path, base_u
     }
     files = {
         **{f"api/v1/{name}.json": json_bytes(data[name]) for name in API_SCHEMAS if name != "dashboard"},
-        "api/v1/dashboard.json": json_bytes(snapshot),
+        "api/v1/dashboard.json": json_bytes(snapshot.model_dump(mode="json", exclude={"radiation"})),
         "api/v1/configuration.json": json_bytes(config),
         "rss.xml": feeds(snapshot, snapshot.events[:50], base_url, False),
         "alerts.xml": feeds(snapshot, (item for item in snapshot.alerts if is_active(item, snapshot.status.generated_at)), base_url, True),
@@ -100,6 +100,7 @@ def validate_export(output: Path) -> Snapshot:
         for name, schema in API_SCHEMAS.items()
     }
     snapshot = parsed.pop("dashboard")
+    snapshot.radiation = parsed.pop("radiation")
     for name in (set(parsed) - {"articles"}):
         if getattr(snapshot, name) != parsed[name]:
             raise ValueError(f"Inconsistent static export: {name}")

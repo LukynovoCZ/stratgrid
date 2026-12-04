@@ -10,7 +10,7 @@ export type RadiusKm = typeof radiusChoices[number]
 const radians = Math.PI / 180
 const earthKm = 6371
 
-function pointDistance([latitude, longitude]: MapCoordinates, [lon, lat]: Position) {
+export function pointDistance([latitude, longitude]: MapCoordinates, [lon, lat]: Position) {
   const a = Math.sin((lat - latitude) * radians / 2) ** 2 +
     Math.cos(latitude * radians) * Math.cos(lat * radians) * Math.sin((lon - longitude) * radians / 2) ** 2
   return 2 * earthKm * Math.asin(Math.sqrt(Math.min(1, a)))

@@ -5,8 +5,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useUi } from '../../components/context'
 import { Empty, PanelHeading, ScopeSelect } from '../../components/Ui'
 import { routeLink } from '../../hooks/useRoute'
-import { currentAlert, scopeIncludes } from '../../services/data'
-import type { AlertRecord, EventRecord, PublicConfiguration, Scope } from '../../types/data'
+import { currentAlert, scopeIncludes, time } from '../../services/data'
+import type { AlertRecord, EventRecord, PublicConfiguration, RadiationStation, Scope } from '../../types/data'
+import { gammaRate, radiationFresh } from '../alert/radiationData'
 import { getGeometry, type FeatureProperties, type LayersData, type MapData } from './mapData'
 import type { MapCoordinates, MapDestination, RadiusKm } from './nearby'
 import 'leaflet/dist/leaflet.css'
@@ -81,11 +82,12 @@ function pinData(geometry: LayersData, events: EventRecord[], alerts: AlertRecor
 }
 
 export function MapPanel({ events, alerts, scope, country, onScope, configuration, full = false, mapLinkQuery,
-  destination, radiusKm, onPick, onGeometry }: {
+  destination, radiusKm, onPick, onGeometry, radiation }: {
   events: EventRecord[]; alerts: AlertRecord[]; scope: Scope; onScope: (scope: Scope) => void;
   country?: string; configuration?: PublicConfiguration; full?: boolean; mapLinkQuery?: Record<string, string>;
   destination?: MapDestination; radiusKm?: RadiusKm; onPick?: (coordinates: MapCoordinates) => void;
   onGeometry?: (geometry: LayersData) => void;
+  radiation?: { enabled: boolean; stations?: RadiationStation[]; onToggle: (enabled: boolean) => void; onSelect: (id: string) => void };
 }) {
   const { now, preferences, selectEvent, locale, t, text } = useUi()
   const element = useRef<HTMLDivElement>(null)
@@ -106,6 +108,11 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
   const countryFeature = !country || destination ? undefined : country === 'CZ'
     ? geometry?.['czech-country'].features[0]
     : geometry?.countries.features.find(feature => feature.properties.code === country)
+  const radiationEnabled = radiation?.enabled
+  const radiationStations = radiation?.stations
+  const selectStation = radiation?.onSelect
+  const picking = !!onPick
+  const staleStations = radiationStations?.filter(station => !radiationFresh(station, now)).map(station => station.id).join(',')
 
   useEffect(() => {
     let cancelled = false
@@ -127,6 +134,7 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
     })
     instance.createPane('geography-labels').style.zIndex = '460'
     instance.getPane('geography-labels')!.style.pointerEvents = 'none'
+    instance.createPane('radiation-stations').style.zIndex = '455'
     const change = () => setZoom(instance.getZoom())
     instance.on('zoomend', change)
     map.current = instance
@@ -192,6 +200,31 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
     const layer = L.tileLayer(configuration.map.tile_url, { maxNativeZoom: 19, noWrap: true }).addTo(instance)
     return () => { layer.remove() }
   }, [osm, configuration])
+
+  useEffect(() => {
+    const instance = map.current
+    if (!instance || !geometry || !radiationEnabled || !radiationStations?.length) return
+    const group = L.layerGroup().addTo(instance)
+    const stale = new Set(staleStations?.split(','))
+    for (const station of radiationStations) {
+      const [longitude, latitude] = station.geometry.coordinates
+      const color = stale.has(station.id) ? colors.border : station.review ? '#e5a84e' : '#58c0a2'
+      const marker = L.circleMarker([latitude, longitude], {
+        radius: zoom >= 7 ? 5 : 3, color, weight: 1, fillColor: color, fillOpacity: 0.8,
+        interactive: !picking, bubblingMouseEvents: false, className: 'map-radiation-station', pane: 'radiation-stations',
+      }).addTo(group)
+      if (!picking) {
+        marker.bindPopup(() => {
+          const label = document.createElement('span')
+          label.textContent = station.name + ' · ' + gammaRate(station.dose_usv_h, locale) +
+            ' · ' + time(station.measured_at, locale) + (stale.has(station.id) ? ' · ' + t('stale') : '')
+          return label
+        })
+        marker.on('click', () => selectStation?.(station.id))
+      }
+    }
+    return () => { group.remove() }
+  }, [colors.border, geometry, radiationEnabled, radiationStations, picking, zoom, locale, selectStation, t, staleStations])
 
   useEffect(() => {
     const instance = map.current
@@ -303,6 +336,8 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
           {isCzech && <label><input type="checkbox" checked={regional} onChange={event => setRegional(event.target.checked)} />{text('Seskupit po krajích', 'Group by region')}</label>}
           <label><input type="checkbox" checked={warningLayer} onChange={event => setWarningLayer(event.target.checked)} />{t('showAlerts')}</label>
           <label><input type="checkbox" checked={reportLayer} onChange={event => setReportLayer(event.target.checked)} />{t('showReports')}</label>
+          {radiation && <label><input type="checkbox" checked={radiation.enabled}
+            onChange={event => radiation.onToggle(event.target.checked)} />{t('radiation')}</label>}
           {configuration && <label><input type="checkbox" checked={osm} onChange={event => setOsm(event.target.checked)} />{t('mapTiles')}: {configuration.map.tile_attribution}</label>}
         </div>}
       </div>
@@ -325,6 +360,7 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
       <span><i className="legend-outline" />{t('granularity')}</span>
       {warningLayer && <span><i className="legend-alert">!</i>{t('alerts')}</span>}
       {reportLayer && <span><i className="legend-event" />{t('recorded')}</span>}
+      {radiationEnabled && <span><i className="legend-radiation" />{t('radiation')}</span>}
     </div>
     {full && <details className="map-accessible"><summary>{t('listAlternative')} ({pinnedEvents.length})</summary>
       <p>{t('mapNoPosition')}</p>

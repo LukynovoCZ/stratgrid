@@ -77,6 +77,7 @@ export function scopedEvents(data: Dataset, scope: Scope, preferences: Preferenc
   const alerts = new Map(data.alerts.map(alert => [alert.event_id, alert]))
   const useArea = scope === 'CZ'
   return data.events.filter(event => scopeIncludes(scope, event.country) &&
+    !preferences.hiddenCategories.includes(event.category) &&
     (!useArea || eventInArea(event, alerts.get(event.event_id), preferences.region, preferences.district)) &&
     severityIncludes(event.severity, preferences.severity) &&
     (!useFavorites || !preferences.categories.length || preferences.categories.includes(event.category)) &&

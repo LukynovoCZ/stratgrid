@@ -83,7 +83,7 @@ class Source(Model):
     type: Literal["primary", "secondary", "measurement", "aggregator"]
     homepage: HttpUrl
     endpoint: HttpUrl | None = None
-    method: Literal["cap-directory", "rss", "gdacs-rss", "meteoalarm-atom", "usgs-geojson", "srti-turtle", "manual"]
+    method: Literal["cap-directory", "rss", "gdacs-rss", "meteoalarm-atom", "usgs-geojson", "srti-turtle", "bfs-wfs", "manual"]
     languages: list[SourceLanguage]
     coverage: list[str]
     monitoring_topics: list[Identifier] = []
@@ -349,6 +349,23 @@ class Briefing(Model):
     ai_generated: Literal[False] = False
 
 
+GammaRate = Annotated[float, Field(ge=0, allow_inf_nan=False)]
+
+
+class RadiationStation(Model):
+    id: Identifier
+    source_id: Identifier
+    name: Title
+    country: CountryCode
+    geometry: Point
+    measured_at: Utc
+    dose_usv_h: GammaRate
+    validated: bool
+    source_url: HttpUrl
+    baseline_usv_h: GammaRate | None = None
+    review: bool = False
+
+
 class Snapshot(Model):
     schema_version: Literal["1.0"] = "1.0"
     events: list[Event]
@@ -359,6 +376,7 @@ class Snapshot(Model):
     regions: list[Region]
     categories: list[Category]
     status: Status
+    radiation: list[RadiationStation] = []
 
     @model_validator(mode="after")
     def references(self) -> "Snapshot":
@@ -370,6 +388,7 @@ class Snapshot(Model):
             or len(sources) != len(self.sources)
             or len(categories) != len(self.categories)
             or len({alert.alert_id for alert in self.alerts}) != len(self.alerts)
+            or len({station.id for station in self.radiation}) != len(self.radiation)
         ):
             raise ValueError("Duplicate public IDs")
         if any(
@@ -377,6 +396,8 @@ class Snapshot(Model):
             for event in self.events
         ):
             raise ValueError("Unknown category or article publisher")
+        if any(station.source_id not in sources for station in self.radiation):
+            raise ValueError("Unknown radiation publisher")
         for alert in self.alerts:
             event = events.get(alert.event_id)
             if not event or not event.official_warning or alert.source not in event.sources:

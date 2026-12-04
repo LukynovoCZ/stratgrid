@@ -1,6 +1,99 @@
 [
   {
     "article": {
+      "article_id": "sujb-2026-12-04-sarov-update",
+      "source_id": "sujb-news",
+      "url": "https://sujb.gov.cz/aktualne/detail/aktualni-informace-k-udalosti-v-jadernem-vyzkumnem-centru-v-ruskem-sarove",
+      "title": "SÚJB aktualizoval stanovisko k incidentu v Sarově",
+      "published_at": "2026-12-04T12:48:51Z",
+      "origin_group": "sujb",
+      "source_language": "cs",
+      "attribution": "Státní úřad pro jadernou bezpečnost"
+    },
+    "event_key": "2026-12-03-sarov-nuclear-centre-incident",
+    "title": "Incident v ruském jaderném centru v Sarově",
+    "summary": "Při incidentu v Sarově večer 3. prosince podle ruských úřadů zahynulo pět lidí. SÚJB 4. prosince uvedl, že česká měření neukazují změny související s událostí. Ruská tvrzení o průběhu a místních radiačních dopadech SÚJB nezávisle neověřil.",
+    "kind": "institutional",
+    "category": "nuclear-safety",
+    "subcategory": "nuclear-facility-incident",
+    "country": "RU",
+    "geographic_precision": "country",
+    "severity": "HIGH",
+    "relevance": "direct",
+    "authority_confirmed": true,
+    "tags": ["editorial", "nuclear-safety"]
+  },
+  {
+    "article": {
+      "article_id": "sujb-2026-12-04-sarov-initial",
+      "source_id": "sujb-news",
+      "url": "https://sujb.gov.cz/aktualne/detail/informace-k-incidentu-v-jadernem-centru-v-ruskem-sarove",
+      "title": "První stanovisko SÚJB k incidentu v Sarově",
+      "published_at": "2026-12-04T09:05:03Z",
+      "origin_group": "sujb",
+      "source_language": "cs",
+      "attribution": "Státní úřad pro jadernou bezpečnost"
+    },
+    "event_key": "2026-12-03-sarov-nuclear-centre-incident",
+    "title": "SÚJB sleduje incident v Sarově",
+    "summary": "Český dozorný úřad oznámil, že situaci sleduje a že dostupná česká měření v době stanoviska nenaznačovala ohrožení obyvatel ČR.",
+    "kind": "institutional",
+    "category": "nuclear-safety",
+    "subcategory": "nuclear-facility-incident",
+    "country": "RU",
+    "geographic_precision": "country",
+    "relevance": "direct",
+    "authority_confirmed": true,
+    "tags": ["editorial", "nuclear-safety"]
+  },
+  {
+    "article": {
+      "article_id": "cnn-2026-12-04-sarov",
+      "source_id": "cnn-world",
+      "url": "https://edition.cnn.com/2026/12/04/europe/fatalities-research-institute-russian-nuclear-center-intl",
+      "title": "CNN informuje o obětech požáru v Sarově",
+      "published_at": null,
+      "origin_group": "ru-mchs",
+      "source_language": "en",
+      "attribution": "CNN s odvoláním na ruské ministerstvo pro mimořádné situace"
+    },
+    "event_key": "2026-12-03-sarov-nuclear-centre-incident",
+    "title": "CNN informuje o pěti obětech události v Sarově",
+    "summary": "CNN uvedla s odvoláním na regionální pracoviště ruského ministerstva pro mimořádné situace, že incident měl pět obětí.",
+    "kind": "news",
+    "category": "nuclear-safety",
+    "subcategory": "nuclear-facility-incident",
+    "country": "RU",
+    "geographic_precision": "country",
+    "severity": "HIGH",
+    "relevance": "contextual",
+    "tags": ["editorial", "nuclear-safety"]
+  },
+  {
+    "article": {
+      "article_id": "ap-2026-12-04-sarov",
+      "source_id": "ap-world",
+      "url": "https://apnews.com/article/d0cea32447d316c4ee474f552e3dbb7b",
+      "title": "AP informuje o incidentu v Sarově",
+      "published_at": "2026-12-04T08:57:11Z",
+      "origin_group": "ru-mchs",
+      "source_language": "en",
+      "attribution": "Associated Press s odvoláním na ruské úřady"
+    },
+    "event_key": "2026-12-03-sarov-nuclear-centre-incident",
+    "title": "AP uvedla pět obětí incidentu v Sarově",
+    "summary": "Associated Press informovala o požáru a pěti obětech, které oznámilo ruské ministerstvo pro mimořádné situace.",
+    "kind": "news",
+    "category": "nuclear-safety",
+    "subcategory": "nuclear-facility-incident",
+    "country": "RU",
+    "geographic_precision": "country",
+    "severity": "HIGH",
+    "relevance": "contextual",
+    "tags": ["editorial", "nuclear-safety"]
+  },
+  {
+    "article": {
       "article_id": "hzs-2026-11-29-brno-venkov",
       "source_id": "hzs",
       "url": "https://hzscr.gov.cz/jihomoravsky-kraj/pozar-rodinneho-domu-v-dolnich-kounicich-zamestnal-12-jednotek-hasicu",

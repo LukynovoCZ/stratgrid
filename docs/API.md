@@ -15,6 +15,7 @@ GitHub Pages serves static JSON snapshots. Every path is relative to the site ro
 | api/v1/categories.json | Stable category IDs, localized names and classification metadata |
 | api/v1/configuration.json | Safe public defaults and baseline map configuration |
 | api/v1/dashboard.json | Consolidated v1 object consumed by the frontend |
+| api/v1/radiation.json | Latest gamma dose rate per station, reported measurement time, quality flag, station background and local review flag |
 | rss.xml | Latest recorded events with stable GUIDs and links to original publications |
 | alerts.xml | Warnings active when the snapshot was generated |
 
@@ -29,3 +30,5 @@ python -c 'import json; from backend.validators.models import Snapshot; print(js
 ~~~
 
 Matching TypeScript interfaces live in [frontend/src/types/data.ts](../frontend/src/types/data.ts). Attribution and license rules follow the original providers. Retain citations and attribution when reusing data. Leave rights-sensitive artifacts with their publishers. [Source registry](../SOURCES.md)
+
+Radiation is fetched separately from the dashboard. Values and backgrounds use µSv/h. A null background means there are insufficient samples for the baseline. A review flag reports a recent departure from a station's own background and should be interpreted alongside the timestamp and source quality. [Methodology](../METHODOLOGY.md#ambient-gamma-dose-rate)

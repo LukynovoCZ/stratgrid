@@ -1,5 +1,7 @@
 from datetime import UTC, datetime
 import json
+import re
+from urllib.parse import urljoin
 
 import feedparser
 
@@ -15,6 +17,8 @@ HAZARDS = {
     "VO": ("Sopečná aktivita", "volcano"), "DR": ("Sucho", "drought"),
 }
 IMPACT_LEVEL = {"Green": Severity.LOW, "Orange": Severity.HIGH, "Red": Severity.CRITICAL}
+NUCLEAR_TERMS = re.compile(r"jadern|radia[ck]|radioaktiv|radiolog")
+INCIDENT_TERMS = re.compile(r"incident|udalost|mimoradn|havarie|radiacni situac|zvysen|unik|utok|ostrelov|pozar|zkousk")
 
 
 def parse_rss(body: bytes, source: Source) -> list[Observation]:
@@ -23,15 +27,27 @@ def parse_rss(body: bytes, source: Source) -> list[Observation]:
     if not parsed.version:
         raise CollectionError("Unrecognised RSS or Atom feed")
     observations = []
+    valid_links = 0
     for entry in parsed.entries:
         title = clean_text(entry.get("title"))
         if not title or not entry.get("link"):
             continue
         try:
-            url = canonical_url(entry.link, set(source.allowed_hosts))
+            link = urljoin(str(source.homepage), entry.link) if source.id == "sujb-news" else entry.link
+            url = canonical_url(link, set(source.allowed_hosts))
         except ValueError:
             continue
+        valid_links += 1
         text = normalize(title)
+        if source.id == "sujb-news":
+            if NUCLEAR_TERMS.search(text) and INCIDENT_TERMS.search(text):
+                notice = article(source, entry.get("id", url), title, url, feed_date(entry.get("published_parsed")))
+                observations.append(Observation(
+                    article=notice, event_key=notice.article_id, title=title,
+                    summary="SÚJB informuje k jaderné nebo radiační bezpečnosti. Zjištění, jejich rozsah a čas platnosti uvádí původní zpráva.",
+                    kind="institutional", category=source.default_category, relevance="direct", tags=["nuclear-safety"],
+                ))
+            continue
         if "zranitelnost" in text:
             summary = "NÚKIB zveřejnil veřejné upozornění na zranitelnost. Pokyny k nápravě uvádí původní oznámení."
             subcategory = "advisory"
@@ -49,7 +65,7 @@ def parse_rss(body: bytes, source: Source) -> list[Observation]:
             authority_confirmed=True, relevance="direct", source_updated_at=feed_date(entry["updated_parsed"]) if "updated_parsed" in entry else None,
             tags=["institutional-notice"],
         ))
-    if parsed.entries and not observations:
+    if parsed.entries and not valid_links:
         raise CollectionError("No RSS items passed link and title validation")
     return observations
 

@@ -8,7 +8,7 @@ const scopes: Scope[] = ['CZ', 'DE', 'SK', 'EU', 'WORLD']
 
 export const defaults: Preferences = {
   locale: 'cs', theme: 'dark', scope: 'CZ', mapScope: 'CZ', region: '', district: '',
-  categories: [], sources: [], severity: 'UNKNOWN', period: 7, modules,
+  categories: [], hiddenCategories: [], sources: [], severity: 'UNKNOWN', period: 7, modules,
 }
 
 function stored(): Preferences {
@@ -24,6 +24,7 @@ function stored(): Preferences {
       region: typeof value.region === 'string' ? value.region : '',
       district: typeof value.district === 'string' ? value.district : '',
       categories: stringArray(value.categories),
+      hiddenCategories: stringArray(value.hiddenCategories),
       sources: stringArray(value.sources),
       severity: severityLevels.includes(value.severity) ? value.severity : defaults.severity,
       period: [1, 7, 30, 90].includes(value.period) ? value.period : defaults.period,

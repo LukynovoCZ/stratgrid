@@ -1,6 +1,8 @@
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import json
+
 import httpx
 import pytest
 from pydantic import ValidationError
@@ -9,6 +11,7 @@ from backend.collectors.accreditation import AccreditationCheck, MINISTRY, refre
 from backend.collectors.feeds import parse_gdacs, parse_rss
 from backend.collectors.http import CollectionError, CollectorClient, allow_url
 from backend.collectors.parsing import safe_xml
+from backend.collectors.radiation import parse_bfs, remember_radiation
 from backend.collectors.traffic import parse_srti
 from backend.collectors.weather import latest_cap_url, parse_cap, parse_meteoalarm
 from backend.configuration import ROOT, load_configuration
@@ -25,10 +28,47 @@ SOURCE = {source.id: source for source in SOURCES}
 ORP = {"2115": {"region": "CZ020", "district": "CZ0207"}}
 CAP_INDEX = b'<a href="alert_cap_50_290900.xml">CAP</a> 29-Nov-2026 09:00'
 CAP_URL = str(SOURCE["chmi-cap"].endpoint) + "alert_cap_50_290900.xml"
+SUJB_RSS = b"""<rss version="2.0"><channel><title>SUJB</title>
+<item><title>Incident v jadernem centru</title><link>/aktualne/detail/incident</link><guid>news-1</guid><pubDate>Sun, 29 Nov 2026 15:00:00 GMT</pubDate></item>
+<item><title>Technicke setkani o jaderne bezpecnosti</title><link>/aktualne/detail/setkani</link><guid>news-2</guid></item>
+</channel></rss>"""
 
 
 def fixture(name):
     return (FIXTURES / name).read_bytes()
+
+
+def bfs_fixture(measured_at, value=0.1, *, quality=1, unit="µSv/h"):
+    return {"type": "FeatureCollection", "features": [{
+        "geometry": {"type": "Point", "coordinates": [14.99, 51.15]},
+        "properties": {"kenn": "014260010", "name": "Test station", "site_status": 1, "unit": unit,
+                       "duration": "1h", "nuclide": "Gamma-ODL-Brutto", "validated": quality,
+                       "end_measure": measured_at.isoformat(), "value": value},
+    }]}
+
+
+def test_radiation_requires_valid_units_and_consecutive_checked_readings_against_station_background():
+    source = SOURCE["bfs-odl"]
+    histories = {}
+    with pytest.raises(CollectionError):
+        parse_bfs(json.dumps(bfs_fixture(NOW, unit="CPM")).encode(), source, NOW)
+    with pytest.raises(CollectionError):
+        parse_bfs(json.dumps(bfs_fixture(NOW + timedelta(hours=1))).encode(), source, NOW)
+    for day in (3, 2, 1):
+        for hour in range(12):
+            when = NOW.replace(hour=hour) - timedelta(days=day)
+            readings = parse_bfs(json.dumps(bfs_fixture(when)).encode(), source, when)
+            remember_radiation(histories, readings, when)
+    for offset, quality in [(3, 1), (2, 1), (1, 2), (0, 1)]:
+        when = NOW - timedelta(hours=offset)
+        readings = parse_bfs(json.dumps(bfs_fixture(when, 0.18, quality=quality)).encode(), source, when)
+        remember_radiation(histories, readings, when)
+    station = next(iter(histories.values())).latest
+    assert station.baseline_usv_h == 0.1 and station.review is False
+    previous_hour = NOW - timedelta(hours=1)
+    checked = parse_bfs(json.dumps(bfs_fixture(previous_hour, 0.18)).encode(), source, NOW)
+    remember_radiation(histories, checked, NOW)
+    assert station.measured_at == NOW and station.review is True
 
 
 def test_cap_parser_uses_only_public_czech_active_blocks_and_known_areas():
@@ -64,6 +104,13 @@ def test_rss_metadata_only_preserves_known_origin_and_sanitizes_markup():
     assert items[0].article.origin_group == "nukib"
     assert str(items[0].article.url) == "https://portal.nukib.gov.cz/fixture"
     assert items[0].severity == Severity.UNKNOWN
+
+
+def test_sujb_rss_resolves_relative_links_and_does_not_promote_notices_to_warnings():
+    record, = parse_rss(SUJB_RSS, SOURCE["sujb-news"])
+    assert str(record.article.url) == "https://sujb.gov.cz/aktualne/detail/incident"
+    assert record.category == "nuclear-safety"
+    assert record.warning is None and record.severity == Severity.UNKNOWN
 
 
 def test_gdacs_model_estimate_preserves_point_and_provenance():
@@ -271,7 +318,13 @@ def test_collection_keeps_last_good_records_on_source_failure_and_uses_etag(monk
     def reply(request):
         path = str(request.url)
         if request.url.path == "/robots.txt":
+            if request.url.host == "www.imis.bfs.de":
+                return httpx.Response(403)
             return httpx.Response(404)
+        if request.url.host == "www.imis.bfs.de":
+            return httpx.Response(200, json=bfs_fixture(NOW))
+        if request.url.host == "sujb.gov.cz":
+            return httpx.Response(200, content=SUJB_RSS)
         if path == str(SOURCE["chmi-cap"].endpoint):
             return httpx.Response(200, content=CAP_INDEX)
         if path == CAP_URL:
@@ -292,13 +345,14 @@ def test_collection_keeps_last_good_records_on_source_failure_and_uses_etag(monk
 
     transport = httpx.MockTransport(reply)
     first = produce(state, NOW, transport=transport)
-    assert first.status.healthy_connectors == 5
+    assert first.status.healthy_connectors == 7
+    assert len(first.radiation) == 1 and not any(event.sources[0].source_id == "bfs-odl" for event in first.events)
     assert any(is_active(alert, NOW) for alert in first.alerts)
     error = True
     second = produce(state, NOW + timedelta(minutes=31), transport=transport)
-    assert second.status.healthy_connectors == 4
+    assert second.status.healthy_connectors == 6
     assert second.status.metrics.not_modified == 2
-    assert second.statistics.coverage_daily[-1].healthy == 4
+    assert second.statistics.coverage_daily[-1].healthy == 6
     assert second.statistics.windows[0].by_region["CZ020"] == 2
     gdacs_status = next(source for source in second.sources if source.id == "gdacs")
     assert gdacs_status.last_success_at == NOW

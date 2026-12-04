@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added radiation measurements below Alerts, a cross-border map layer, and German BfS hourly station data with freshness, background and review indicators.
+- Added a nuclear and radiological safety category, SÚJB RSS collection, international reference sources and the reviewed Sarov case.
+- Added local category switches to the dashboard, news, archive, map and alerts.
+
 - Added an SZS archive of documented past assessed events, including the status of an unconfirmed past announcement.
 - Consolidated Czech municipal notice sources under the national MUNIPOLIS public noticeboard.
 - Added the DIA newsroom to the public source registry.

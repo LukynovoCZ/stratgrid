@@ -1,4 +1,5 @@
 import { TrafficFreshness } from '../../components/TrafficFreshness'
+import { CategoryVisibility } from '../../components/CategoryVisibility'
 import Fuse from 'fuse.js'
 import { Archive, Filter, Newspaper, Search, ShieldCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -49,11 +50,14 @@ export function EventBrowser({ data, params, mode }: { data: Dataset; params: UR
   const [limit, setLimit] = useState(20)
   const [timeline, setTimeline] = useState(false)
   const alertIndex = new Map(data.alerts.map(alert => [alert.event_id, alert]))
+  const hidden = new Set(mode === 'cyber' ? [] : preferences.hiddenCategories)
+  const activeCategory = hidden.has(category) ? '' : category
   const searchable = useSearch(data.events, query)
   const matches = searchable.filter(event =>
     area.matches(event.country) &&
+    !hidden.has(event.category) &&
     (!area.czechArea || eventInArea(event, alertIndex.get(event.event_id), region, district)) &&
-    (!category || category === event.category) &&
+    (!activeCategory || activeCategory === event.category) &&
     (!severity ? severityIncludes(event.severity, preferences.severity) : severity === event.severity) &&
     (!source || event.sources.some(article => article.source_id === source)) &&
     (!period || millis(publishedTime(event)) >= now - period * 24 * hour))
@@ -75,7 +79,7 @@ export function EventBrowser({ data, params, mode }: { data: Dataset; params: UR
       ? text('Historie událostí a jejich zdrojových záznamů.', 'Event history and associated sources.')
       : mode === 'cyber' ? text('Veřejná upozornění a doporučení ke kybernetické bezpečnosti.', 'Public cybersecurity advisories and guidance.')
       : text('Veřejné zprávy, institucionální oznámení a měření.', 'Public news, institutional notices and measurements.')} />
-    {(category === 'transport' || source === 'srti') && <TrafficFreshness data={data} />}
+    {!hidden.has('transport') && (activeCategory === 'transport' || source === 'srti') && <TrafficFreshness data={data} />}
     <section className="panel filter-panel" aria-label={t('searchEvents')}>
       <div className="filter-search"><Search size={18} aria-hidden="true" /><input aria-label={t('searchEvents')}
         placeholder={t('searchPlaceholder')} value={query} onChange={event => { setQuery(event.target.value); setLimit(20) }} /></div>
@@ -83,7 +87,7 @@ export function EventBrowser({ data, params, mode }: { data: Dataset; params: UR
         <Filter size={17} aria-hidden="true" className="filter-decoration" />
         <ScopeSelect value={area.scope} onChange={area.changeScope} />
         <CountrySelect records={data.events} value={area.country} onChange={area.changeCountry} />
-        {mode !== 'cyber' && <CategorySelect value={category} categories={data.categories} onChange={setCategory} />}
+        {mode !== 'cyber' && <CategorySelect value={activeCategory} categories={data.categories.filter(item => !hidden.has(item.id))} onChange={setCategory} />}
         <SeveritySelect value={severity} onChange={setSeverity} />
         <PeriodSelect value={period} onChange={setPeriod} />
         <select className="control" value={source} onChange={event => setSource(event.target.value)} aria-label={t('source')}>
@@ -93,6 +97,7 @@ export function EventBrowser({ data, params, mode }: { data: Dataset; params: UR
         {area.czechArea && <AreaSelects regions={data.regions} region={region} district={district}
           onRegion={id => { setRegion(id); setDistrict('') }} onDistrict={setDistrict} />}
       </div>
+      {mode !== 'cyber' && <CategoryVisibility categories={data.categories} />}
     </section>
     <section className="panel">
       <PanelHeading title={t('resultCount') + ' · ' + matches.length}

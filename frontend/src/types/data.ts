@@ -120,6 +120,20 @@ export interface DataSource {
   item_count: number
 }
 
+export interface RadiationStation {
+  id: string
+  source_id: string
+  name: string
+  country: string
+  geometry: { type: 'Point'; coordinates: [longitude: number, latitude: number] }
+  measured_at: string
+  dose_usv_h: number
+  validated: boolean
+  source_url: string
+  baseline_usv_h: number | null
+  review: boolean
+}
+
 export interface Region {
   id: string
   name: string
@@ -204,6 +218,7 @@ export interface Preferences {
   region: string
   district: string
   categories: string[]
+  hiddenCategories: string[]
   sources: string[]
   severity: Severity
   period: 1 | 7 | 30 | 90

@@ -141,6 +141,216 @@ sources:
     connector: link_only
     source_trust: authoritative
     origin_group: mzv
+  - id: bfs-odl
+    name: Bundesamt für Strahlenschutz – ODL-Messnetz
+    short_name: BfS ODL
+    type: measurement
+    homepage: https://odlinfo.bfs.de/ODL/DE/themen/wo-stehen-die-sonden/karte/karte_node.html
+    endpoint: https://www.imis.bfs.de/ogc/opendata/ows?service=WFS&version=1.1.0&request=GetFeature&typeName=opendata:odlinfo_odl_1h_latest&outputFormat=application/json
+    method: bfs-wfs
+    languages: [de]
+    coverage: [DE]
+    monitoring_topics: [radiation]
+    update_target_minutes: 60
+    terms_url: https://www.govdata.de/dl-de/by-2-0
+    usage: Hourly gamma ambient dose rates. Preserve measurement time and upstream quality, and attribute the derived display to Bundesamt für Strahlenschutz.
+    license: Datenlizenz Deutschland – Namensnennung – Version 2.0
+    connector: enabled
+    source_trust: authoritative
+    origin_group: bfs
+    country: DE
+    allowed_hosts: [www.imis.bfs.de]
+    endpoint_checked_at: 2026-12-04T16:34:00Z
+  - id: sujb-monras
+    name: SÚJB – Monitorování radiační situace
+    short_name: SÚJB MonRaS
+    type: measurement
+    homepage: https://sujb.gov.cz/aplikace/monras/?lng=cs_CZ
+    method: manual
+    languages: [cs]
+    coverage: [CZ]
+    monitoring_topics: [radiation]
+    usage: Official Czech radiation map and early detection network.
+    connector: link_only
+    source_trust: authoritative
+    origin_group: sujb
+    country: CZ
+  - id: sujb-news
+    name: SÚJB – aktuality k jaderné a radiační bezpečnosti
+    short_name: SÚJB
+    type: primary
+    homepage: https://sujb.gov.cz/aktualne/
+    endpoint: https://sujb.gov.cz/aktualne/rss.xml
+    method: rss
+    languages: [cs]
+    coverage: [CZ, EU, WORLD]
+    monitoring_topics: [nuclear-safety]
+    update_target_minutes: 30
+    terms_url: https://sujb.gov.cz/fileadmin/sujb/docs/styk-s-verejnosti/2025/2025-04-28-zadost-odpoved.pdf
+    usage: Use the public RSS for links and original short summaries of safety notices.
+    connector: enabled
+    source_trust: authoritative
+    origin_group: sujb
+    default_category: nuclear-safety
+    allowed_hosts: [sujb.gov.cz]
+    endpoint_checked_at: 2026-12-04T16:45:00Z
+  - id: iaea
+    name: Mezinárodní agentura pro atomovou energii – jaderná bezpečnost na Ukrajině
+    short_name: MAAE / IAEA
+    type: primary
+    homepage: https://www.iaea.org/newscenter/focus/ukraine
+    method: manual
+    languages: [en]
+    coverage: [UA, EU]
+    monitoring_topics: [nuclear-safety]
+    usage: Verify reported nuclear facility incidents and the public safety effects of off-site power loss.
+    connector: link_only
+    source_trust: authoritative
+    origin_group: iaea
+  - id: ctbto
+    name: CTBTO – veřejná stanoviska a jaderné zkoušky
+    short_name: CTBTO
+    type: primary
+    homepage: https://www.ctbto.org/news-and-events
+    method: manual
+    languages: [en]
+    coverage: [WORLD]
+    monitoring_topics: [nuclear-safety]
+    usage: Public statements on possible or verified nuclear tests. The International Monitoring System raw data have restricted access.
+    connector: link_only
+    source_trust: authoritative
+    origin_group: ctbto
+  - id: un-energy-ukraine
+    name: OSN – dopady útoků na energetiku na Ukrajině
+    short_name: OSN · Ukrajina
+    type: primary
+    homepage: https://ukraine.ohchr.org/en
+    method: manual
+    languages: [en]
+    coverage: [UA, EU]
+    monitoring_topics: [nuclear-safety]
+    usage: Civilian and essential service impacts of reported attacks on energy infrastructure.
+    connector: link_only
+    source_trust: authoritative
+    origin_group: ohchr
+  - id: japan-mod
+    name: Ministerstvo obrany Japonska – veřejná bezpečnostní oznámení
+    short_name: MO Japonska
+    type: primary
+    homepage: https://www.mod.go.jp/en/
+    method: manual
+    languages: [en, multiple]
+    coverage: [JP, KP, KR]
+    monitoring_topics: [nuclear-safety]
+    usage: Verify public reports of regional missile launches. Preserve uncertainty and report civilian implications at country level.
+    connector: link_only
+    source_trust: authoritative
+    origin_group: japan-mod
+  - id: un-nuclear
+    name: OSN – jaderné odzbrojení a nešíření
+    short_name: OSN
+    type: primary
+    homepage: https://www.un.org/en/peaceandsecurity/what-nuclear-disarmament
+    method: manual
+    languages: [en]
+    coverage: [WORLD]
+    monitoring_topics: [nuclear-safety]
+    usage: Official context for nuclear threats, arms control and international statements.
+    connector: link_only
+    source_trust: authoritative
+    origin_group: un
+  - id: sipri-nuclear
+    name: SIPRI – výzkum a analýza jaderných rizik
+    short_name: SIPRI
+    type: secondary
+    homepage: https://www.sipri.org/research/armament-and-disarmament/weapons-mass-destruction/nuclear-weapons
+    method: manual
+    languages: [en]
+    coverage: [WORLD]
+    monitoring_topics: [nuclear-safety]
+    usage: Strategic context for escalatory statements and arms control. Cite estimates as estimates.
+    connector: link_only
+    source_trust: attributed
+    origin_group: sipri
+  - id: cnn-world
+    name: CNN – mezinárodní zpravodajství
+    short_name: CNN
+    type: secondary
+    homepage: https://edition.cnn.com/world
+    method: manual
+    languages: [en]
+    coverage: [EU, WORLD]
+    monitoring_topics: [nuclear-safety]
+    usage: Reviewed article links. Attribute each claim to the original reporting or named institution as appropriate.
+    connector: link_only
+    source_trust: attributed
+  - id: ap-world
+    name: Associated Press – mezinárodní zpravodajství
+    short_name: AP
+    type: secondary
+    homepage: https://apnews.com/world-news
+    method: manual
+    languages: [en]
+    coverage: [EU, WORLD]
+    monitoring_topics: [nuclear-safety]
+    usage: Reviewed article links and source-attributed facts.
+    connector: link_only
+    source_trust: attributed
+  - id: suro-radiation
+    name: SÚRO – měření radionuklidů v ovzduší
+    short_name: SÚRO
+    type: measurement
+    homepage: https://rmu.suro.cz/vysledky-mereni
+    method: manual
+    languages: [cs]
+    coverage: [CZ]
+    monitoring_topics: [radiation]
+    usage: Public reference for measurements of radionuclides in air.
+    connector: link_only
+    source_trust: authoritative
+    origin_group: suro
+    country: CZ
+  - id: paa-radiation
+    name: PAA – polská mapa radiačních měření
+    short_name: PAA
+    type: measurement
+    homepage: https://monitoring.paa.gov.pl/maps-portal/
+    method: manual
+    languages: [pl]
+    coverage: [PL]
+    monitoring_topics: [radiation]
+    usage: Official Polish map with permanent monitor readings.
+    connector: link_only
+    source_trust: authoritative
+    origin_group: paa
+    country: PL
+  - id: eurdep
+    name: Evropská komise – EURDEP
+    short_name: EURDEP
+    type: aggregator
+    homepage: https://remap.jrc.ec.europa.eu/Consent/Simple.aspx
+    method: manual
+    languages: [en]
+    coverage: [EU]
+    monitoring_topics: [radiation]
+    terms_url: https://remap.jrc.ec.europa.eu/Consent/Simple.aspx
+    usage: Public map. Data reuse requires permission from the original providers.
+    connector: link_only
+    source_trust: attributed
+  - id: safecast
+    name: Safecast – občanská radiační měření
+    short_name: Safecast
+    type: measurement
+    homepage: https://simplemap.safecast.org/
+    method: manual
+    languages: [en]
+    coverage: [WORLD]
+    monitoring_topics: [radiation]
+    terms_url: https://safecast.org/data/
+    license: CC0 1.0
+    usage: Public map of volunteer measurements. Recent fixed sensor coverage is limited in Czechia and along the German–Polish border.
+    connector: link_only
+    source_trust: attributed
   - id: dia
     name: Digitální a informační agentura
     short_name: DIA

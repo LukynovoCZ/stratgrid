@@ -114,6 +114,10 @@ class CollectorClient:
             robot = RobotFileParser()
             if code == 200:
                 robot.parse(payload.decode("utf-8-sig", errors="replace").splitlines())
+            elif code == 403 and host == "www.imis.bfs.de" and urlsplit(url).path == "/ogc/opendata/ows":
+                # RFC 9309 permits access when robots.txt is unavailable (4xx).
+                # Limit this case to the WFS that BfS explicitly documents for automated public use.
+                return True
             elif code in {404, 410}:
                 robot.allow_all = True
             else:

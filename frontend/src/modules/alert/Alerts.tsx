@@ -1,6 +1,7 @@
 import { BellRing, ExternalLink, Rss } from 'lucide-react'
 import { useState } from 'react'
 import { useUi } from '../../components/context'
+import { CategoryVisibility } from '../../components/CategoryVisibility'
 import { useGeographicFilter } from '../../hooks/useGeographicFilter'
 import { CountrySelect, CategoryIcon, Empty, EventTime, PageHeading, PanelHeading, ScopeSelect, SeverityBadge, SeveritySelect } from '../../components/Ui'
 import { asset, countryName, currentAlert, httpsLink, millis } from '../../services/data'
@@ -18,7 +19,7 @@ export function Alerts({ data, params }: { data: Dataset; params: URLSearchParam
   const [district, setDistrict] = useState(preferences.district)
   const [limit, setLimit] = useState(25)
   const labels = { active: t('current'), upcoming: t('upcoming'), past: t('past'), all: t('all') }
-  const relevant = data.alerts.filter(alert => area.matches(alert.country) &&
+  const relevant = data.alerts.filter(alert => !preferences.hiddenCategories.includes(alert.category) && area.matches(alert.country) &&
     (!area.czechArea || (
       (!region || alert.warning.region_ids.includes(region)) && (!district || alert.warning.district_ids.includes(district))
     )) && (!severity || severity === alert.severity))
@@ -42,6 +43,7 @@ export function Alerts({ data, params }: { data: Dataset; params: URLSearchParam
       <SeveritySelect value={severity} onChange={setSeverity} />
       {area.czechArea && <AreaSelects regions={data.regions} region={region} district={district}
         onRegion={id => { setRegion(id); setDistrict('') }} onDistrict={setDistrict} />}
+      <CategoryVisibility categories={data.categories} />
     </div>
     <section className="panel">
       <PanelHeading title={t('allAlerts')} icon={<BellRing size={18} />} action={

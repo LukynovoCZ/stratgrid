@@ -248,7 +248,8 @@
     "category": "violent-crime",
     "subcategory": "knife-attack",
     "country": "DE",
-    "geographic_precision": "country",
+    "region": "DE-BY",
+    "geographic_precision": "region",
     "authority_confirmed": true,
     "relevance": "contextual",
     "tags": ["editorial", "knife-attack"]
@@ -271,7 +272,8 @@
     "category": "violent-crime",
     "subcategory": "firearm-attack",
     "country": "DE",
-    "geographic_precision": "country",
+    "region": "DE-BE",
+    "geographic_precision": "region",
     "authority_confirmed": true,
     "relevance": "contextual",
     "tags": ["editorial", "firearm-attack"]
@@ -295,7 +297,8 @@
     "category": "violent-crime",
     "subcategory": "firearm-attack",
     "country": "DE",
-    "geographic_precision": "country",
+    "region": "DE-BE",
+    "geographic_precision": "region",
     "relevance": "contextual",
     "tags": ["editorial", "firearm-attack"]
   },

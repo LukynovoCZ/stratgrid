@@ -11,7 +11,7 @@ from backend.collectors.accreditation import AccreditationCheck, MINISTRY, refre
 from backend.collectors.feeds import parse_gdacs, parse_rss
 from backend.collectors.http import CollectionError, CollectorClient, allow_url
 from backend.collectors.parsing import safe_xml
-from backend.collectors.radiation import latest_russian_report, parse_bfs, parse_paa, parse_russian_regions, remember_radiation
+from backend.collectors.radiation import latest_russian_report, parse_bfs, parse_monras, parse_paa, parse_russian_regions, parse_stuk, remember_radiation
 from backend.collectors.traffic import parse_srti
 from backend.collectors.weather import latest_cap_url, parse_cap, parse_meteoalarm
 from backend.configuration import ROOT, load_configuration
@@ -55,6 +55,32 @@ def paa_fixture(measured_at):
     }]}
 
 
+def monras_fixture(measured_at):
+    fields = {"idLokace": "1000", "lokace": "Veřejná stanice", "subjekt": "ČHMÚ", "typDat": "PFDE", "velicina": "SVZ",
+              "datumZac": measured_at.isoformat().replace("+00:00", "Z"), "values1": '[{"hodnota":120,"jednotka":"nSv/h"}]'}
+    geometry = {"type": "Point", "coordinates": [14.923, 50.007]}
+    return {"type": "FeatureCollection", "features": [
+        {"geometry": geometry, "properties": fields},
+        {"geometry": geometry, "properties": {**fields, "idLokace": "1001", "subjekt": "AČR"}},
+    ]}
+
+
+def stuk_fixture(measured_at):
+    return f'''<FeatureCollection xmlns:gml="http://www.opengis.net/gml/3.2"
+        xmlns:cov="http://www.opengis.net/gmlcov/1.0" xmlns:swe="http://www.opengis.net/swe/2.0">
+      <gml:Point gml:id="point-123" srsName="http://www.opengis.net/def/crs/EPSG/0/4258">
+        <gml:name>Example station</gml:name><gml:pos>60.20 25.10</gml:pos>
+      </gml:Point>
+      <cov:MultiPointCoverage>
+        <cov:SimpleMultiPoint srsName="http://xml.fmi.fi/gml/crs/compoundCRS.php?crs=4258&amp;time=unixtime" srsDimension="3">
+          <cov:positions>60.20 25.10 {int(measured_at.timestamp())}</cov:positions>
+        </cov:SimpleMultiPoint>
+        <gml:doubleOrNilReasonTupleList>0.007 0.111</gml:doubleOrNilReasonTupleList>
+        <swe:field name="DRS1_PT10M_avg"/><swe:field name="DR_PT10M_avg"/>
+      </cov:MultiPointCoverage>
+    </FeatureCollection>'''.encode()
+
+
 RUSSIAN_INDEX = b'<a href="20/gamma_2026.11.28.csv">28.11</a><a href="20/gamma_2026.11.29.csv">29.11</a>'
 RUSSIAN_DATA = (
     "Наименование;ИД Геообъекта;Широта;Долгота;Дата и время;Мощность дозы гамма-излучения, мкЗв/ч\n"
@@ -77,6 +103,31 @@ def test_paa_parses_hourly_utc_readings_without_inventing_quality():
     broken["features"][0]["properties"]["d_kon_pom"] = NOW.replace(tzinfo=None).isoformat()
     with pytest.raises(CollectionError):
         parse_paa(json.dumps(broken).encode(), source, NOW)
+
+
+def test_monras_normalizes_civilian_hourly_maxima_and_rounds_locations():
+    source = SOURCE["sujb-monras"]
+    record, = parse_monras(json.dumps(monras_fixture(NOW)).encode(), source, NOW)
+    assert (record.dose_usv_h, record.country, record.statistic) == (0.12, "CZ", "hourly-max")
+    assert record.geometry.coordinates == (14.92, 50.01) and record.measured_at == NOW and record.validated is None
+    stale = monras_fixture(NOW - timedelta(days=8))
+    with pytest.raises(CollectionError, match="No valid MonRaS"):
+        parse_monras(json.dumps(stale).encode(), source, NOW)
+
+
+def test_stuk_matches_spatial_metadata_and_keeps_real_hourly_samples():
+    source = SOURCE["stuk-radiation"]
+    when = NOW + timedelta(minutes=10)
+    first, = parse_stuk(stuk_fixture(NOW), source, NOW)
+    recent, = parse_stuk(stuk_fixture(when), source, when)
+    assert (first.country, first.name, first.geometry.coordinates) == ("FI", "Example station", (25.10, 60.20))
+    assert (first.dose_usv_h, first.statistic, first.validated) == (0.111, "ten-minute-mean", None)
+    history = {}
+    remember_radiation(history, [first, recent], when)
+    assert history[first.id].series() == [(when, 0.111)]
+    broken = stuk_fixture(NOW).replace(b"0.007 0.111", b"0.007")
+    with pytest.raises(CollectionError, match="lengths do not match"):
+        parse_stuk(broken, source, NOW)
 
 
 def test_russian_daily_report_uses_completed_day_and_only_coarse_cell_statistics():
@@ -371,7 +422,11 @@ def test_collection_keeps_last_good_records_on_source_failure_and_uses_etag(monk
             return httpx.Response(200, json=paa_fixture(NOW))
         if request.url.host == "www.rpatyphoon.ru":
             return httpx.Response(200, content=RUSSIAN_INDEX if path == str(SOURCE["roshydromet-radiation"].endpoint) else RUSSIAN_DATA)
+        if request.url.host == "opendata.fmi.fi":
+            return httpx.Response(200, content=stuk_fixture(NOW))
         if request.url.host == "sujb.gov.cz":
+            if request.url.path == "/geoserver/ows":
+                return httpx.Response(200, json=monras_fixture(NOW))
             return httpx.Response(200, content=SUJB_RSS)
         if path == str(SOURCE["chmi-cap"].endpoint):
             return httpx.Response(200, content=CAP_INDEX)
@@ -393,15 +448,16 @@ def test_collection_keeps_last_good_records_on_source_failure_and_uses_etag(monk
 
     transport = httpx.MockTransport(reply)
     first = produce(state, NOW, transport=transport)
-    assert first.status.healthy_connectors == 9
-    assert {row.country for row in first.radiation} == {"DE", "PL"}
+    assert first.status.healthy_connectors == 11
+    assert {row.country for row in first.radiation} == {"DE", "PL", "CZ", "FI"}
+    assert first.radiation_history["sujb-monras:1000"] == [(NOW, 0.12)]
     assert first.radiation_daily[0].country == "RU" and not any(event.sources[0].source_id == "bfs-odl" for event in first.events)
     assert any(is_active(alert, NOW) for alert in first.alerts)
     error = True
     second = produce(state, NOW + timedelta(minutes=31), transport=transport)
-    assert second.status.healthy_connectors == 8
+    assert second.status.healthy_connectors == 10
     assert second.status.metrics.not_modified == 2
-    assert second.statistics.coverage_daily[-1].healthy == 8
+    assert second.statistics.coverage_daily[-1].healthy == 10
     assert second.statistics.windows[0].by_region["CZ020"] == 2
     gdacs_status = next(source for source in second.sources if source.id == "gdacs")
     assert gdacs_status.last_success_at == NOW

@@ -131,9 +131,12 @@ export interface RadiationStation {
   dose_usv_h: number
   validated: boolean | null
   source_url: string
+  statistic?: 'hourly-mean' | 'hourly-max' | 'ten-minute-mean'
   baseline_usv_h: number | null
   review: boolean
 }
+
+export type RadiationHistory = Record<string, [measuredAt: string, doseUsvH: number][]>
 
 export interface RadiationArea {
   id: string

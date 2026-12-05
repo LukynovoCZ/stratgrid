@@ -1,5 +1,5 @@
 import { Radiation } from 'lucide-react'
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useUi } from '../../components/context'
 import { Empty, EventTime, LinkAction, PageHeading, PanelHeading, SourceLink } from '../../components/Ui'
 import { EventRows } from '../../components/EventRows'
@@ -7,9 +7,10 @@ import { routeLink } from '../../hooks/useRoute'
 import { countryName, hour, millis } from '../../services/data'
 import type { Dataset, DataSource, RadiationStation } from '../../types/data'
 import { pointDistance } from '../map/nearby'
-import { gammaRate, radiationFresh, useRadiation } from './radiationData'
+import { gammaRate, radiationFresh, radiationStatistics, radiationSummary, useRadiation } from './radiationData'
 
 const RadiationMap = lazy(() => import('./RadiationMap').then(module => ({ default: module.RadiationMap })))
+const RadiationTrend = lazy(() => import('./RadiationTrend').then(module => ({ default: module.RadiationTrend })))
 
 function coincidentReadings(stations: RadiationStation[], now: number) {
   const elevated = stations.filter(station => station.review && radiationFresh(station, now))
@@ -22,12 +23,13 @@ function coincidentReadings(stations: RadiationStation[], now: number) {
   })
 }
 
-export function RadiationReadings({ stations, failed, sources, selectedId }: {
-  stations?: RadiationStation[]; failed: boolean; sources: DataSource[]; selectedId?: string;
+export function RadiationReadings({ stations, failed, sources, selectedId, onSelect }: {
+  stations?: RadiationStation[]; failed: boolean; sources: DataSource[]; selectedId?: string; onSelect: (id: string) => void;
 }) {
   const { locale, now, t, text } = useUi()
   const [query, setQuery] = useState('')
   const [limit, setLimit] = useState(24)
+  const trend = useRef<HTMLDivElement>(null)
   const radSources = sources.filter(source => source.monitoring_topics?.includes('radiation'))
   const available = stations?.filter(station => radiationFresh(station, now)).length ?? 0
   const sortPriority = (station: RadiationStation) => station.id === selectedId ? 3 :
@@ -36,12 +38,17 @@ export function RadiationReadings({ stations, failed, sources, selectedId }: {
     station.name.toLocaleLowerCase(locale).includes(query.trim().toLocaleLowerCase(locale)))
     .sort((left, right) => sortPriority(right) - sortPriority(left) || left.name.localeCompare(right.name, locale)) ?? []
   const bySource = new Map(radSources.map(source => [source.id, source]))
+  const chosen = stations?.find(station => station.id === selectedId)
+
+  useEffect(() => {
+    if (chosen) trend.current?.scrollIntoView({ block: 'nearest' })
+  }, [chosen?.id])
 
   return <section className="panel prose-panel page-section" aria-label={t('radiation')}>
     <PanelHeading title={text('Stanice a dávkový příkon gama', 'Stations and gamma dose rate')} icon={<Radiation size={18} />} />
     <div>
-      <p>{text('Hodinová měření pocházejí z německé sítě BfS a polské sítě PMS. Další měření najdeš na mapách provozovatelů.',
-        'Hourly measurements come from Germany’s BfS and Poland’s PMS network. The original maps provide more coverage.')}</p>
+      <p>{text('U stanice je uveden typ měření, čas odečtu a zdroj. Po výběru stanice se zobrazí průběh za 24 hodin.',
+        'Each station shows the statistic, observation time and source. Select a station for its 24-hour history.')}</p>
       {failed && <p role="status">{text('Aktualizace se nezdařila. U dostupných údajů zkontroluj čas měření.',
         'The refresh failed. Check the observation times on any available readings.')}</p>}
       {stations && <p>{text('Stanice s měřením za poslední 3 hodiny', 'Stations reporting in the past 3 hours')} · {available} / {stations.length}</p>}
@@ -51,6 +58,9 @@ export function RadiationReadings({ stations, failed, sources, selectedId }: {
       {!stations && !failed && <Empty>{t('loading')}</Empty>}
       {stations && stations.length === 0 && <Empty>{text('V oblasti nejsou dostupná automatická měření.',
         'No automated readings are available in this area.')}</Empty>}
+      {chosen && <div ref={trend} className="radiation-trend">
+        <Suspense fallback={<Empty>{t('loading')}</Empty>}><RadiationTrend station={chosen} /></Suspense>
+      </div>}
       {!!stations?.length && <>
         <label className="radiation-search">
           {text('Vyhledat stanici', 'Find a station')}
@@ -60,13 +70,17 @@ export function RadiationReadings({ stations, failed, sources, selectedId }: {
         <ul className="radiation-readings">{listed.slice(0, limit).map(station => {
           const fresh = radiationFresh(station, now)
           const source = bySource.get(station.source_id)
+          const [cs, en] = radiationStatistics[station.statistic ?? 'hourly-mean']
           return <li key={station.id} className={station.id === selectedId ? 'radiation-station-selected' : undefined}>
             <div>
               <SourceLink href={station.source_url}>{station.name}</SourceLink>
               <p>{countryName(station.country, locale)} · {source?.short_name ?? station.source_id}</p>
+              <button type="button" className="text-link" onClick={() => onSelect(station.id)} aria-pressed={station.id === selectedId}>
+                {text('Průběh za 24 h', '24-hour history')}</button>
             </div>
             <div>
               <strong>{gammaRate(station.dose_usv_h, locale)}</strong>
+              <p>{text(cs, en)}</p>
               <p><EventTime value={station.measured_at} /> · {!fresh ? t('stale') : station.validated === null
                 ? text('Zdroj neuvádí kontrolu', 'Provider quality check unspecified') : station.validated
                   ? text('Zkontrolováno zdrojem', 'Checked by provider') : text('Předběžné měření', 'Provisional reading')}</p>
@@ -90,14 +104,40 @@ export function RadiationReadings({ stations, failed, sources, selectedId }: {
         'Factors such as rain can affect readings. Determining the cause requires expert assessment. The data are informational.')}</p>
       <p>Bundesamt für Strahlenschutz · <SourceLink href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</SourceLink> ·{' '}
         Państwowa Agencja Atomistyki (PMS) · <SourceLink href="https://www.gov.pl/web/paa/ponowne-wykorzystanie-informacji-publicznej">CC BY 3.0 PL</SourceLink> ·{' '}
+        SÚJB MonRaS · STUK / FMI · <SourceLink href="https://en.ilmatieteenlaitos.fi/download-observations-questions">CC BY 4.0 (STUK / FMI)</SourceLink> ·{' '}
         {text('zpracováno STRATGRID', 'processed by STRATGRID')}</p>
     </div>
+  </section>
+}
+
+function RadiationCoverage({ sources, stations }: { sources: DataSource[]; stations: RadiationStation[] }) {
+  const { locale, now, text } = useUi()
+  const networks = sources.filter(source => source.connector === 'enabled' && source.method !== 'roshydromet-daily' &&
+    source.monitoring_topics?.includes('radiation'))
+  return <section className="panel page-section" aria-label={text('Měření podle zemí', 'Readings by country')}>
+    <PanelHeading title={text('Měření podle zemí', 'Readings by country')} />
+    <ul className="radiation-coverage">
+      {networks.map(source => {
+        const readings = stations.filter(station => station.source_id === source.id)
+        const summary = radiationSummary(readings, now)
+        const [cs, en] = radiationStatistics[readings[0]?.statistic ?? 'hourly-mean']
+        return <li key={source.id}>
+          <strong>{countryName(source.country, locale) ?? source.short_name}</strong>
+          <span>{summary.rate === null ? '—' : gammaRate(summary.rate, locale)}</span>
+          <span>{summary.rate === null ? text('Údaje chybí', 'No readings') : `${text('Medián stanic', 'Station median')} · ${summary.count} · ${text(cs, en)}`}</span>
+          <span>{summary.stale && <span className="rad-stale-label">{text('Starší měření', 'Older readings')} · </span>}
+            <EventTime value={summary.latest} /></span>
+          <SourceLink href={source.homepage}>{source.short_name}</SourceLink>
+        </li>
+      })}
+    </ul>
   </section>
 }
 
 export function RadiationPage({ data }: { data: Dataset }) {
   const { preferences, t, text } = useUi()
   const { stations, failed, daily, dailyFailed } = useRadiation(true, true)
+  const [selectedStation, setSelectedStation] = useState<string>()
   const related = data.events.filter(event => event.category === 'nuclear-safety')
   const keywords = data.categories.find(category => category.id === 'nuclear-safety')?.rules ?? []
   const relatedSources = data.sources.filter(source => source.monitoring_topics?.includes('nuclear-safety'))
@@ -106,11 +146,13 @@ export function RadiationPage({ data }: { data: Dataset }) {
     <PageHeading title={t('radiation')} description={text(
       'Porovnej aktuální měření gama záření, jejich stáří a běžné pozadí jednotlivých stanic.',
       'Compare current gamma dose rates, observation times and each station’s usual background.',
-    )} action={<a className="button" href={routeLink('map', { scope: 'EU', radiation: '1' })}>{t('mapView')}</a>} />
+    )} action={<a className="button" href={routeLink('map', { scope: 'CZ', radiation: '1' })}>{t('mapView')}</a>} />
     <Suspense fallback={<section className="panel map-loading"><Empty>{t('loading')}</Empty></section>}>
-      <RadiationMap stations={stations} daily={daily} sources={data.sources} failed={failed} dailyFailed={dailyFailed} />
+      <RadiationMap stations={stations} daily={daily} sources={data.sources} failed={failed} dailyFailed={dailyFailed}
+        onSelectStation={setSelectedStation} />
     </Suspense>
-    <RadiationReadings stations={stations} failed={failed} sources={data.sources} />
+    <RadiationCoverage stations={stations ?? []} sources={data.sources} />
+    <RadiationReadings stations={stations} failed={failed} sources={data.sources} selectedId={selectedStation} onSelect={setSelectedStation} />
     <section className="panel page-section">
       <PanelHeading title={text('Jaderná a radiační bezpečnost', 'Nuclear and radiological safety')}
         action={<LinkAction href={routeLink('news', { scope: 'WORLD', category: 'nuclear-safety' })}>{t('allNews')}</LinkAction>} />

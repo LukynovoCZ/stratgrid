@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added civilian MonRaS stations in Czechia, Finnish STUK data, per-network summaries and a 24-hour station chart.
+- Centered radiation on Czechia by default, added cross-border location selection and kept older observations visible with their timestamps.
+- Placed documented German reports within federal states on the situation map and included those areas in pin searches.
 - Added a European radiation map with comparable hourly values from BfS and PAA, a separate dated western Russian summary, and a north/south comparison for Poland.
 - Hid weather warnings and transport by default while retaining user controls.
 - Audited the source registry, verified the automated parsers, and repaired the IAEA and UNODA reference links.

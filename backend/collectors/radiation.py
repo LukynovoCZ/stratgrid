@@ -1,6 +1,6 @@
 from collections import defaultdict
 import csv
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 import json
 from math import floor, isfinite
 import re
@@ -11,18 +11,26 @@ from bs4 import BeautifulSoup
 from pydantic import ValidationError
 
 from backend.collectors.http import CollectionError
-from backend.collectors.parsing import clean_text, date_time, identifier
+from backend.collectors.parsing import clean_text, date_time, identifier, safe_xml
 from backend.validators.models import GammaRate, Model, RadiationArea, RadiationStation, Source, Utc
 
 BFS_STATION = "https://odlinfo.bfs.de/ODL/DE/themen/wo-stehen-die-sonden/karte/_documents/Messstelle.html"
-HOURLY_METHODS = {"bfs-wfs", "paa-wfs"}
 RUSSIAN_REPORT = re.compile(r"20/gamma_(\d{4}\.\d{2}\.\d{2})\.csv")
+MONRAS_CIVIL_OPERATORS = {"SÚJB", "SÚRO", "ČHMÚ"}
+FMI_CRS = "http://www.opengis.net/def/crs/EPSG/0/4258"
+FMI_TIME_CRS = "http://xml.fmi.fi/gml/crs/compoundCRS.php?crs=4258&time=unixtime"
+FMI_XML = {"gml": "http://www.opengis.net/gml/3.2", "coverage": "http://www.opengis.net/gmlcov/1.0",
+           "swe": "http://www.opengis.net/swe/2.0"}
 
 
 class StationHistory(Model):
     latest: RadiationStation
     hourly: dict[Utc, GammaRate] = {}
     daily: dict[date, GammaRate] = {}
+
+    def series(self) -> list[tuple[datetime, float]]:
+        latest = self.latest.measured_at
+        return sorted((at, rate) for at, rate in self.hourly.items() if latest - timedelta(hours=24) <= at <= latest)
 
 
 def parse_bfs(body: bytes, source: Source, now: datetime) -> list[RadiationStation]:
@@ -106,6 +114,92 @@ def parse_paa(body: bytes, source: Source, now: datetime) -> list[RadiationStati
     return readings
 
 
+def parse_monras(body: bytes, source: Source, now: datetime) -> list[RadiationStation]:
+    data = json.loads(body)
+    if not isinstance(data, dict) or data.get("type") != "FeatureCollection" or not isinstance(data.get("features"), list):
+        raise CollectionError("Invalid MonRaS feature collection")
+    readings = []
+    for row in data["features"]:
+        try:
+            fields = row["properties"]
+            operator, code = fields["subjekt"], fields["idLokace"]
+            name, timestamp = clean_text(fields["lokace"]), fields["datumZac"]
+            geometry = row["geometry"]
+            longitude, latitude = geometry["coordinates"]
+            if (operator not in MONRAS_CIVIL_OPERATORS or fields.get("typDat") != "PFDE" or fields.get("velicina") != "SVZ"
+                or not re.fullmatch(r"[0-9]{1,14}", code) or not name or not timestamp.endswith("Z")
+                or geometry["type"] != "Point" or not (12 <= longitude <= 19.1 and 48.5 <= latitude <= 51.2)):
+                continue
+            measured_at = date_time(timestamp)
+            if not measured_at or not now - timedelta(days=7) <= measured_at <= now + timedelta(minutes=5):
+                continue
+            values = json.loads("".join(fields.get(f"values{index}") or "" for index in range(1, 17)))
+            if len(values) != 1 or values[0].get("jednotka") != "nSv/h" or type(values[0].get("hodnota")) not in {int, float}:
+                continue
+            readings.append(RadiationStation(
+                id=f"{source.id}:{code}", source_id=source.id, name=name, country="CZ",
+                geometry={"type": "Point", "coordinates": (round(longitude, 2), round(latitude, 2))},
+                measured_at=measured_at, dose_usv_h=values[0]["hodnota"] / 1000, statistic="hourly-max",
+                validated=None, source_url=source.homepage,
+            ))
+        except (AttributeError, IndexError, KeyError, TypeError, ValueError):
+            continue
+    if not readings:
+        raise CollectionError("No valid MonRaS gamma observations")
+    return readings
+
+
+def parse_stuk(body: bytes, source: Source, now: datetime) -> list[RadiationStation]:
+    document = safe_xml(body)
+    coordinates = {}
+    for point in document.findall(".//gml:Point", FMI_XML):
+        code = point.get(f"{{{FMI_XML['gml']}}}id", "")
+        name = clean_text(point.findtext("gml:name", "", FMI_XML))
+        position = tuple(point.findtext("gml:pos", "", FMI_XML).split())
+        if name and len(position) == 2 and point.get("srsName") == FMI_CRS and re.fullmatch(r"point-[0-9]{1,12}", code):
+            coordinates[position] = (code.removeprefix("point-"), name)
+
+    readings = []
+    for coverage in document.findall(".//coverage:MultiPointCoverage", FMI_XML):
+        domain = coverage.find(".//coverage:SimpleMultiPoint", FMI_XML)
+        if domain is None or domain.get("srsName") != FMI_TIME_CRS or domain.get("srsDimension") != "3":
+            continue
+        fields = [field.get("name") for field in coverage.findall(".//swe:field", FMI_XML)]
+        if "DR_PT10M_avg" not in fields:
+            continue
+        dose_index = fields.index("DR_PT10M_avg")
+        positions = domain.findtext("coverage:positions", "", FMI_XML).split()
+        values = coverage.findtext(".//gml:doubleOrNilReasonTupleList", "", FMI_XML).split()
+        if len(positions) % 3 or len(values) != len(positions) // 3 * len(fields):
+            raise CollectionError("STUK position and measurement lengths do not match")
+        for sample in range(len(positions) // 3):
+            lat, lon, timestamp = positions[3 * sample:3 * sample + 3]
+            station = coordinates.get((lat, lon))
+            if station is None:
+                continue
+            try:
+                latitude, longitude = float(lat), float(lon)
+                measured_at = datetime.fromtimestamp(int(timestamp), UTC)
+                if not (59.4 <= latitude <= 70.2 and 19 <= longitude <= 32
+                        and now - timedelta(days=2) <= measured_at <= now + timedelta(minutes=5)):
+                    continue
+                code, name = station
+                readings.append(RadiationStation(
+                    id=f"{source.id}:{code}", source_id=source.id, name=name, country="FI",
+                    geometry={"type": "Point", "coordinates": (longitude, latitude)},
+                    measured_at=measured_at, dose_usv_h=float(values[sample * len(fields) + dose_index]),
+                    statistic="ten-minute-mean", validated=None, source_url=source.homepage,
+                ))
+            except (ValueError, OverflowError, OSError):
+                continue
+    if not readings:
+        raise CollectionError("No valid STUK gamma observations")
+    return readings
+
+
+STATION_PARSERS = {"bfs-wfs": parse_bfs, "paa-wfs": parse_paa, "monras-wfs": parse_monras, "stuk-wfs": parse_stuk}
+
+
 def latest_russian_report(body: bytes, index_url: str, today: date) -> tuple[date, str]:
     reports = []
     for link in BeautifulSoup(body, "html.parser").select("a[href]"):
@@ -179,7 +273,10 @@ def remember_radiation(histories: dict[str, StationHistory], stations: list[Radi
             if station.validated is not False and station.measured_at.date() >= yesterday:
                 history.hourly[station.measured_at] = station.dose_usv_h
 
-        # Close days before dropping the hourly samples they were computed from.
+        # Use the last real sample per UTC hour to give each hour equal weight.
+        hourly = {at.replace(minute=0, second=0, microsecond=0): (at, value) for at, value in sorted(history.hourly.items())}
+        history.hourly = dict(hourly.values())
+        # Close days before dropping the samples they were computed from.
         completed: dict[date, list[float]] = {}
         for measured_at, value in history.hourly.items():
             if oldest_day <= measured_at.date() < today:

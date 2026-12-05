@@ -4,7 +4,7 @@ from typing import Callable
 
 from backend.collectors.feeds import parse_gdacs, parse_rss, parse_usgs
 from backend.collectors.http import CollectionError, CollectorClient, Download
-from backend.collectors.radiation import HOURLY_METHODS, latest_russian_report, paa_window, parse_bfs, parse_paa, parse_russian_regions
+from backend.collectors.radiation import STATION_PARSERS, latest_russian_report, paa_window, parse_russian_regions
 from backend.collectors.traffic import parse_srti
 from backend.collectors.weather import latest_cap_url, parse_bulletin, parse_meteoalarm
 from backend.validators.models import Model, Observation, PublicSource, RadiationArea, RadiationStation, Source, Utc
@@ -82,12 +82,11 @@ def collect(
         return (None if report.body is None else parse_russian_regions(report.body, source, day, report.url)), cache
     if source_document.body is None:
         return None, cache
-    if source.method in HOURLY_METHODS:
-        parse = parse_bfs if source.method == "bfs-wfs" else parse_paa
-        readings = parse(source_document.body, source, now)
+    if source.method in STATION_PARSERS:
+        readings = STATION_PARSERS[source.method](source_document.body, source, now)
         newest = max(station.measured_at for station in readings)
         if cache.last_document_at and newest < cache.last_document_at:
-            raise CollectionError("Hourly radiation feed returned an older snapshot")
+            raise CollectionError("Radiation feed returned an older snapshot")
         cache.last_document_at = newest
         return readings, cache
     parsers: dict[str, Callable[[bytes], list[Observation]]] = {

@@ -15,8 +15,9 @@ GitHub Pages serves static JSON snapshots. Every path is relative to the site ro
 | api/v1/categories.json | Stable category IDs, localized names and classification metadata |
 | api/v1/configuration.json | Safe public defaults and baseline map configuration |
 | api/v1/dashboard.json | Consolidated v1 object consumed by the frontend |
-| api/v1/radiation.json | Latest gamma dose rate per station, reported measurement time, quality flag, station background and local review flag |
+| api/v1/radiation.json | Latest gamma dose rate per station, reported measurement time, statistic, quality flag, station background and local review flag |
 | api/v1/radiation_daily.json | Dated regional gamma summaries from daily Roshydromet files. WGS84 bounds are west, south, east and north. Each cell has the count, median and range of the last reported readings per site. |
+| api/v1/radiation_history.json | Station ID keys with ordered UTC timestamp and µSv/h pairs from the 24 hours ending at the latest observation. The series keeps the latest eligible observation in each UTC hour. |
 | rss.xml | Latest recorded events with stable GUIDs and links to original publications |
 | alerts.xml | Warnings active when the snapshot was generated |
 
@@ -32,4 +33,4 @@ python -c 'import json; from backend.validators.models import Snapshot; print(js
 
 Matching TypeScript interfaces live in [frontend/src/types/data.ts](../frontend/src/types/data.ts). Attribution and license rules follow the original providers. Retain citations and attribution when reusing data. Leave rights-sensitive artifacts with their publishers. [Source registry](../SOURCES.md)
 
-Radiation is fetched separately from the dashboard. API dose rates and backgrounds use µSv/h. A null validation flag means the source supplies no flag. A null background means insufficient samples for the baseline. A review flag reports a recent departure from a station's own background. Daily summaries carry a report date rather than a UTC observation time and are never combined with hourly readings. [Methodology](../METHODOLOGY.md#ambient-gamma-dose-rate)
+The radiation files are fetched independently of the dashboard. API dose rates and backgrounds use µSv/h. The `statistic` field identifies `hourly-mean`, `hourly-max` or `ten-minute-mean`. A null validation flag means the source supplies no flag. A null background means insufficient samples for the baseline. A review flag reports a recent departure from a station's own background. Daily summaries have the provider's report date. [Methodology](../METHODOLOGY.md#ambient-gamma-dose-rate)

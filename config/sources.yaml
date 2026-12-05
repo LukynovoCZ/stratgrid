@@ -166,15 +166,39 @@ sources:
     short_name: SÚJB MonRaS
     type: measurement
     homepage: https://sujb.gov.cz/aplikace/monras/?lng=cs_CZ
-    method: manual
+    endpoint: https://sujb.gov.cz/geoserver/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=nuvia_wps:nuvia_svz&outputFormat=application/json&srsName=EPSG:4326&maxFeatures=250&bbox=12.0,48.5,19.1,51.2,EPSG:4326
+    method: monras-wfs
     languages: [cs]
     coverage: [CZ]
     monitoring_topics: [radiation]
-    usage: Official Czech radiation map and early detection network.
-    connector: link_only
+    update_target_minutes: 60
+    usage: Public SVZ hourly gamma maxima from civilian SÚJB, SÚRO and ČHMÚ sites. Attribute SÚJB MonRaS, retain the provider's interval timestamp and round coordinates.
+    connector: enabled
     source_trust: authoritative
     origin_group: sujb
     country: CZ
+    allowed_hosts: [sujb.gov.cz]
+    endpoint_checked_at: 2026-12-04T20:30:03Z
+  - id: stuk-radiation
+    name: STUK / FMI – finské měření vnějšího záření
+    short_name: STUK / FMI
+    type: measurement
+    homepage: https://en.ilmatieteenlaitos.fi/download-observations
+    endpoint: https://opendata.fmi.fi/wfs?service=WFS&version=2.0.0&request=GetFeature&storedquery_id=stuk::observations::external-radiation::latest::multipointcoverage
+    method: stuk-wfs
+    languages: [fi, en]
+    coverage: [FI]
+    monitoring_topics: [radiation]
+    update_target_minutes: 60
+    terms_url: https://en.ilmatieteenlaitos.fi/download-observations-questions
+    usage: Ten-minute external gamma dose rate means from STUK, distributed by FMI. Preserve the time, unit and attribution, and indicate STRATGRID processing.
+    license: CC BY 4.0
+    connector: enabled
+    source_trust: authoritative
+    origin_group: stuk
+    country: FI
+    allowed_hosts: [opendata.fmi.fi]
+    endpoint_checked_at: 2026-12-04T20:28:03Z
   - id: sujb-news
     name: SÚJB – aktuality k jaderné a radiační bezpečnosti
     short_name: SÚJB

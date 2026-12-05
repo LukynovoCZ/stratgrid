@@ -88,7 +88,7 @@ export function MapPage({ data, params, configuration }: { data: Dataset; params
         radiation={{ enabled: radiationEnabled, stations: radiationStations, onToggle: setRadiationEnabled, onSelect: setSelectedStation }} full />
     </Suspense>
     {radiationEnabled && <RadiationReadings stations={radiationStations} failed={radiationFailed}
-      sources={data.sources} selectedId={selectedStation} />}
+      sources={data.sources} selectedId={selectedStation} onSelect={setSelectedStation} />}
     <section className="panel page-section">
       <PanelHeading title={(destination ? text('Záznamy v okolí špendlíku', 'Records around the pin') :
         text('Záznamy ve vybrané oblasti', 'Records in the selected area')) + ' · ' + events.length} />

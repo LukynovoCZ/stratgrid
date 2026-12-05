@@ -13,10 +13,14 @@ export interface FeatureProperties {
 }
 
 export type MapData = FeatureCollection<Geometry, FeatureProperties>
-const layers = ['countries', 'czech-country', 'czech-regions', 'czech-districts', 'places', 'rivers'] as const
+const layers = ['countries', 'czech-country', 'czech-regions', 'czech-districts', 'german-regions', 'places', 'rivers'] as const
 export type LayersData = Record<(typeof layers)[number], MapData>
 let geometryRequest: Promise<LayersData> | undefined
 let countriesRequest: Promise<MapData> | undefined
+
+export function administrativeFeatures(geometry: LayersData) {
+  return [...geometry['czech-regions'].features, ...geometry['czech-districts'].features, ...geometry['german-regions'].features]
+}
 
 async function loadLayer(layer: string): Promise<MapData> {
   const response = await fetch(asset('maps/' + layer + '.geojson'))

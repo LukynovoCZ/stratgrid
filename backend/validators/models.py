@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from enum import StrEnum
 from typing import Annotated, Literal
 
@@ -73,7 +73,7 @@ class Category(Model):
     rules: list[str]
 
 
-SourceLanguage = Literal["cs", "de", "en", "pl", "sk", "multiple"]
+SourceLanguage = Literal["cs", "de", "en", "fi", "pl", "sk", "multiple"]
 
 
 class Source(Model):
@@ -84,7 +84,7 @@ class Source(Model):
     homepage: HttpUrl
     endpoint: HttpUrl | None = None
     method: Literal["cap-directory", "rss", "gdacs-rss", "meteoalarm-atom", "usgs-geojson", "srti-turtle", "bfs-wfs",
-                    "paa-wfs", "roshydromet-daily", "manual"]
+                    "paa-wfs", "monras-wfs", "stuk-wfs", "roshydromet-daily", "manual"]
     languages: list[SourceLanguage]
     coverage: list[str]
     monitoring_topics: list[Identifier] = []
@@ -364,8 +364,12 @@ class RadiationStation(Model):
     dose_usv_h: GammaRate
     validated: bool | None
     source_url: HttpUrl
+    statistic: Literal["hourly-mean", "hourly-max", "ten-minute-mean"] = "hourly-mean"
     baseline_usv_h: GammaRate | None = None
     review: bool = False
+
+
+RadiationHistory = dict[Identifier, Annotated[list[tuple[Utc, GammaRate]], Field(min_length=1, max_length=25)]]
 
 
 class RadiationArea(Model):
@@ -402,6 +406,7 @@ class Snapshot(Model):
     status: Status
     radiation: list[RadiationStation] = []
     radiation_daily: list[RadiationArea] = []
+    radiation_history: RadiationHistory = {}
 
     @model_validator(mode="after")
     def references(self) -> "Snapshot":
@@ -424,6 +429,12 @@ class Snapshot(Model):
             raise ValueError("Unknown category or article publisher")
         if any(record.source_id not in sources for record in [*self.radiation, *self.radiation_daily]):
             raise ValueError("Unknown radiation publisher")
+        observations = {station.id: station.measured_at for station in self.radiation}
+        for station_id, series in self.radiation_history.items():
+            latest = observations.get(station_id)
+            dates = [at for at, _ in series]
+            if latest is None or dates != sorted(set(dates)) or dates[-1] > latest or latest - dates[0] > timedelta(hours=24):
+                raise ValueError("Invalid radiation history window")
         for alert in self.alerts:
             event = events.get(alert.event_id)
             if not event or not event.official_warning or alert.source not in event.sources:

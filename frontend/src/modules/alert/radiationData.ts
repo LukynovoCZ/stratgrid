@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { asset, hour, millis } from '../../services/data'
-import type { Locale, RadiationArea, RadiationStation } from '../../types/data'
+import type { Locale, RadiationArea, RadiationHistory, RadiationStation } from '../../types/data'
 
-function useReadings<T>(path: string, enabled: boolean) {
-  const [records, setRecords] = useState<T[]>()
+const isHistory = (data: unknown) => !!data && typeof data === 'object' && !Array.isArray(data)
+
+function useReadings<T>(path: string, enabled: boolean, valid: (data: unknown) => boolean = Array.isArray) {
+  const [records, setRecords] = useState<T>()
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
@@ -14,7 +16,7 @@ function useReadings<T>(path: string, enabled: boolean) {
         const response = await fetch(asset('api/v1/' + path), { signal: controller.signal, cache: 'no-cache' })
         if (!response.ok) throw new Error('Radiation data unavailable')
         const data = await response.json()
-        if (!Array.isArray(data)) throw new Error('Invalid radiation data')
+        if (!valid(data)) throw new Error('Invalid radiation data')
         if (controller.signal.aborted) return
         setRecords(data)
         setFailed(false)
@@ -28,14 +30,18 @@ function useReadings<T>(path: string, enabled: boolean) {
       controller.abort()
       window.clearInterval(interval)
     }
-  }, [enabled, path])
+  }, [enabled, path, valid])
   return { records, failed }
 }
 
 export function useRadiation(enabled: boolean, includeDaily = false) {
-  const hourly = useReadings<RadiationStation>('radiation.json', enabled)
-  const daily = useReadings<RadiationArea>('radiation_daily.json', enabled && includeDaily)
+  const hourly = useReadings<RadiationStation[]>('radiation.json', enabled)
+  const daily = useReadings<RadiationArea[]>('radiation_daily.json', enabled && includeDaily)
   return { stations: hourly.records, failed: hourly.failed, daily: daily.records, dailyFailed: daily.failed }
+}
+
+export function useRadiationHistory() {
+  return useReadings<RadiationHistory>('radiation_history.json', true, isHistory)
 }
 
 export function radiationFresh(station: RadiationStation, now: number) {
@@ -56,3 +62,18 @@ export function median(values: number[]) {
   const middle = Math.floor(ordered.length / 2)
   return ordered.length % 2 ? ordered[middle] : (ordered[middle - 1] + ordered[middle]) / 2
 }
+
+export function radiationSummary(stations: RadiationStation[], now: number) {
+  const fresh = stations.filter(row => radiationFresh(row, now))
+  const latest = (fresh.length ? fresh : stations).reduce((last, row) => millis(row.measured_at) > millis(last) || !last
+    ? row.measured_at : last, '')
+  const sample = fresh.length ? fresh : stations.filter(row => millis(row.measured_at) >= millis(latest) - 3 * hour)
+  return { latest, count: sample.length, stale: !!latest && fresh.length === 0,
+    rate: sample.length ? median(sample.map(row => row.dose_usv_h)) : null }
+}
+
+export const radiationStatistics = {
+  'hourly-mean': ['Hodinový průměr', 'Hourly mean'],
+  'hourly-max': ['Hodinové maximum', 'Hourly maximum'],
+  'ten-minute-mean': ['Desetiminutový průměr', 'Ten-minute mean'],
+} as const

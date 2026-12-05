@@ -35,8 +35,8 @@ export function Methods() {
         <section className="panel prose-panel">
           <PanelHeading title={t('uncertainty')} icon={<MapPin size={18} />} />
           <div><p>{text(
-            'České události a výstrahy se zobrazují v doloženém správním území. Značka označuje oblast a může ležet mimo místo samotné události. U přírodních jevů uvádíme polohu ze zdrojových dat a její přesnost.',
-            'Czech reports and warnings use documented administrative areas. A marker represents an area and may differ from the incident location. Natural hazards use the source-reported location and its precision.',
+            'České události a výstrahy používají doložená správní území. Zprávy z Německa lze zobrazit na úrovni spolkové země. Značka označuje správní oblast. U přírodních jevů uvádíme polohu a přesnost ze zdroje.',
+            'Czech reports and warnings use documented administrative areas. German reports can use federal states. A marker represents an administrative area. Natural hazards use the source-reported location and precision.',
           )}</p>
             <SourceLink href="https://ags.cuzk.gov.cz/arcgis/rest/services/RUIAN/MapServer">ČÚZK / RÚIAN</SourceLink></div>
         </section>

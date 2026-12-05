@@ -8,7 +8,7 @@ import { routeLink } from '../../hooks/useRoute'
 import { currentAlert, scopeIncludes, time } from '../../services/data'
 import type { AlertRecord, EventRecord, PublicConfiguration, RadiationStation, Scope } from '../../types/data'
 import { gammaRate, radiationFresh } from '../alert/radiationData'
-import { getGeometry, type FeatureProperties, type LayersData, type MapData } from './mapData'
+import { administrativeFeatures, getGeometry, type FeatureProperties, type LayersData, type MapData } from './mapData'
 import type { MapCoordinates, MapDestination, RadiusKm } from './nearby'
 import 'leaflet/dist/leaflet.css'
 
@@ -51,7 +51,7 @@ function labelIndex(features: Feature<Geometry, FeatureProperties>[]) {
 }
 
 function pinData(geometry: LayersData, events: EventRecord[], alerts: AlertRecord[], scope: Scope, now: number, warningLayer: boolean, reportLayer: boolean, regional: boolean) {
-  const areaCenters = labelIndex([...geometry['czech-regions'].features, ...geometry['czech-districts'].features])
+  const areaCenters = labelIndex(administrativeFeatures(geometry))
   const countryCenters = labelIndex(geometry.countries.features)
   const byDistrict = new Map(geometry['czech-districts'].features.map(feature => [feature.properties.id, feature.properties.region]))
   const warnings = new Map(alerts.filter(alert => currentAlert(alert, now) === 'active').map(alert => [alert.event_id, alert]))
@@ -247,6 +247,9 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
       }
       L.geoJSON(geometry['czech-regions'], { interactive: false, style: { color: colors.region, weight: 1, fill: false } }).addTo(group)
     }
+    if (!osm && (scope === 'DE' || country === 'DE' || zoom >= 6)) {
+      L.geoJSON(geometry['german-regions'], { interactive: false, style: { color: colors.region, weight: 0.85, fill: false } }).addTo(group)
+    }
     if (!osm) {
       const context = new Set(['DE', 'PL', 'AT', 'SK'])
       for (const feature of geometry.countries.features) {
@@ -362,6 +365,9 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
       {reportLayer && <span><i className="legend-event" />{t('recorded')}</span>}
       {radiationEnabled && <span><i className="legend-radiation" />{t('radiation')}</span>}
     </div>
+    {geometry && pins.length === 0 && (warningLayer || reportLayer) && <p className="rad-map-caption">
+      {text('V tomto výběru nejsou události s doloženou polohou.', 'There are no records with a documented location in this selection.')}
+    </p>}
     {full && <details className="map-accessible"><summary>{t('listAlternative')} ({pinnedEvents.length})</summary>
       <p>{t('mapNoPosition')}</p>
       <ul>{pinnedEvents.map(event => <li key={event.event_id}><button type="button" className="text-link" onClick={() => selectEvent(event)}>{event.title}</button></li>)}</ul>

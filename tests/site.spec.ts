@@ -168,12 +168,19 @@ test('SZS lists accreditation links, historical assessed events and civil prepar
 })
 
 test('Germany navigation and crime monitoring show country and source filters', async ({ page }) => {
+  const events = snapshot.events.map(event => event.country === 'DE' ? { ...event, published_at: snapshot.status.generated_at } : event)
+  await page.route('**/api/v1/dashboard.json', route => route.fulfill({ json: { ...snapshot, events } }))
   await open(page)
   const navigation = page.getByRole('navigation')
   const destinations = await navigation.getByRole('link').allTextContents()
   expect(destinations[destinations.indexOf('Česká republika') + 1]).toBe('Německo')
   await navigation.getByRole('link', { name: 'Německo', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Německo', exact: true })).toBeVisible()
+  const germanMap = page.getByRole('region', { name: 'Situační mapa' })
+  await expect(germanMap.getByRole('button', { name: 'Bavorsko · vyšetřování útoku nožem' })).toBeVisible()
+  await germanMap.getByRole('button', { name: 'Berlín · policie vyšetřuje střelbu' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Berlín · policie vyšetřuje střelbu')
+  await page.keyboard.press('Escape')
   await navigation.getByRole('link', { name: 'Násilná kriminalita', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Násilná kriminalita', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Německo', exact: true }).click()
@@ -332,7 +339,7 @@ test('default weather and transport filters migrate old preferences and keep lat
   await expect(page.getByRole('button', { name: events[0].title })).toBeVisible()
 })
 
-test('European radiation map compares Polish stations, shows gaps and keeps Russian daily data separate', async ({ page }) => {
+test('European radiation starts in Czechia, retains older readings and offers a station trend', async ({ page }) => {
   const stamp = snapshot.status.generated_at
   const sample = (id: string, latitude: number, dose: number): RadiationStation => ({
     id, name: id, country: 'PL', source_id: 'paa-radiation', geometry: { type: 'Point', coordinates: [19, latitude] },
@@ -346,20 +353,50 @@ test('European radiation map compares Polish stations, shows gaps and keeps Russ
   await page.route('**/api/v1/radiation.json', route => route.fulfill({ json: [
     sample('Northern station', 54.3, 0.082), sample('Southern station', 50.2, 0.064),
     { ...sample('Old northern station', 54.2, 0.50), measured_at: '2026-11-28T15:00:00Z' },
+    { ...sample('Česká zkušební stanice', 50.2, 0.12), country: 'CZ', source_id: 'sujb-monras', statistic: 'hourly-max',
+      geometry: { type: 'Point', coordinates: [15.2, 50.2] } },
+    { ...sample('Starší německá stanice', 51.05, 0.104), country: 'DE', source_id: 'bfs-odl',
+      measured_at: new Date(Date.parse(stamp) - 4 * 3_600_000).toISOString(), geometry: { type: 'Point', coordinates: [13.74, 51.05] } },
+    { ...sample('Finská zkušební stanice', 62, 0.11), country: 'FI', source_id: 'stuk-radiation', statistic: 'ten-minute-mean',
+      geometry: { type: 'Point', coordinates: [25, 62] } },
   ] }))
   await page.route('**/api/v1/radiation_daily.json', route => route.fulfill({ json: areas }))
+  await page.route('**/api/v1/radiation_history.json', route => route.fulfill({ json: {
+    'Česká zkušební stanice': [[new Date(Date.parse(stamp) - 3_600_000).toISOString(), 0.115], [stamp, 0.12]],
+  } }))
   await page.setViewportSize({ width: 390, height: 844 })
   await open(page, '#/radiation')
   const overview = page.getByRole('region', { name: 'Radiační mapa Evropy a Ruska' })
+  await expect(overview.getByRole('button', { name: 'Česko', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(overview.getByRole('group', { name: 'Polsko · sever' })).toContainText('82 nSv/h')
   await expect(overview.getByRole('group', { name: 'Polsko · jih' })).toContainText('64 nSv/h')
-  await expect(overview.getByRole('group', { name: 'Česko' })).toContainText('Čerstvá měření v přehledu chybí')
+  await expect(overview.getByRole('group', { name: 'Česko' })).toContainText('120 nSv/h')
+  await expect(overview.getByRole('group', { name: 'Česko' })).toContainText('hodinových maxim')
+  const coverage = page.getByRole('region', { name: 'Měření podle zemí' })
+  await expect(coverage.getByText('Finsko')).toBeVisible()
+  await expect(coverage.getByText('Starší měření')).toBeVisible()
+  await overview.getByRole('button', { name: 'Evropa a Rusko', exact: true }).click()
   await expect(overview.getByRole('group', { name: 'Evropské Rusko' })).toContainText('Denní souhrn oblastí · 1')
   await expect(overview.locator('.rad-map-region')).toBeVisible()
+  await expect(overview.locator('.rad-map-stale').first()).toBeVisible()
+  await overview.getByRole('checkbox', { name: 'Zobrazit starší měření' }).uncheck()
+  await expect(overview.locator('.rad-map-stale')).toHaveCount(0)
   await overview.getByRole('button', { name: 'Odchylka od pozadí' }).click()
   await expect(overview.locator('.rad-map-region')).toHaveCount(0)
   await expect(overview.getByText('Odchylka · nSv/h')).toBeVisible()
   await overview.getByRole('button', { name: 'Česko a Polsko' }).click()
+  await overview.getByText('Najít lokalitu', { exact: true }).click()
+  const city = overview.getByRole('searchbox', { name: 'Cílové město' })
+  await city.fill('Zgorzelec')
+  await overview.getByRole('button', { name: 'Zgorzelec Polsko' }).click()
+  await expect(overview.locator('.map-radius-circle')).toBeVisible()
+  await overview.getByRole('button', { name: 'Odebrat špendlík' }).click()
+  await expect(overview.getByRole('button', { name: 'Česko', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  const station = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Česká zkušební stanice' }) })
+  await station.getByRole('button', { name: 'Průběh za 24 h' }).click()
+  const trend = page.getByRole('region', { name: 'Průběh za 24 h · Česká zkušební stanice' })
+  await trend.getByText('Tabulka hodnot grafu').click()
+  await expect(trend.getByRole('cell', { name: '115' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
 

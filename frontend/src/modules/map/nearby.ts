@@ -1,6 +1,6 @@
 import type { Geometry, Position } from 'geojson'
 import type { AlertRecord, EventRecord } from '../../types/data'
-import type { LayersData } from './mapData'
+import { administrativeFeatures, type LayersData } from './mapData'
 
 export type MapCoordinates = [latitude: number, longitude: number]
 export type MapDestination = { coordinates: MapCoordinates; name?: string }
@@ -72,7 +72,7 @@ function geometryInRadius(geometry: Geometry, [latitude, longitude]: MapCoordina
 export function nearbyAreas(geometry: LayersData, center: MapCoordinates, radiusKm: RadiusKm) {
   const countries = geometry.countries.features.flatMap(({ geometry, properties }) =>
     properties.code && geometryInRadius(geometry, center, radiusKm) ? [properties.code] : [])
-  const administrative = new Set([...geometry['czech-regions'].features, ...geometry['czech-districts'].features]
+  const administrative = new Set(administrativeFeatures(geometry)
     .flatMap(({ geometry, properties }) => properties.id && geometryInRadius(geometry, center, radiusKm) ? [properties.id] : []))
   return { countries: [...new Set(countries)], administrative }
 }
@@ -82,8 +82,7 @@ export function eventInRadius(event: EventRecord, alert: AlertRecord | undefined
   if (event.geometry && event.geographic_precision !== 'country' && event.geographic_precision !== 'unknown') {
     return pointDistance(center, event.geometry.coordinates) <= radiusKm
   }
-  const warning = alert?.warning
-  if (event.country !== 'CZ') return false
+  const warning = event.country === 'CZ' ? alert?.warning : undefined
   if (warning?.district_ids.length) return warning.district_ids.some(id => areas.administrative.has(id))
   if (warning?.region_ids.length) return warning.region_ids.some(id => areas.administrative.has(id))
   const area = event.district ?? event.region

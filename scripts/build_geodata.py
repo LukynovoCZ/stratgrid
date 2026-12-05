@@ -23,15 +23,15 @@ CENTRAL_EUROPE = (7, 45, 23, 54)
 CITY_NAMES = {"Pizen": "Plzeň", "Prague": "Praha", "Usti Nad Labem": "Ústí nad Labem"}
 
 
-def download(url, name, cache):
+def download(url, name, cache, *, max_bytes=MAX_DOWNLOAD_BYTES):
     saved = cache / name if cache else None
     if saved and saved.is_file():
         return saved.read_bytes()
     request = Request(url, headers={"User-Agent": "STRATGRID geodata build/0.1"})
     with urlopen(request, timeout=60) as response:
-        payload = response.read(MAX_DOWNLOAD_BYTES + 1)
-    if len(payload) > MAX_DOWNLOAD_BYTES:
-        raise ValueError(f"Map response exceeds {MAX_DOWNLOAD_BYTES} bytes: {url}")
+        payload = response.read(max_bytes + 1)
+    if len(payload) > max_bytes:
+        raise ValueError(f"Map response exceeds {max_bytes} bytes: {url}")
     if saved:
         saved.write_bytes(payload)
     return payload
@@ -55,9 +55,9 @@ def ruian(layer, fields, cache, *, offset=None):
     return features(download(url, f"geo-{layer}.json", cache))
 
 
-def natural_earth(name, cache):
+def natural_earth(name, cache, *, max_bytes=MAX_DOWNLOAD_BYTES):
     file = f"{name}.geojson"
-    return features(download(f"{NATURAL_EARTH}/{file}", file, cache))
+    return features(download(f"{NATURAL_EARTH}/{file}", file, cache, max_bytes=max_bytes))
 
 
 def geographic_feature(geometry, **properties):
@@ -218,17 +218,30 @@ def write_map(directory, name, features, *, source, license):
     })
 
 
-def repair_polygons(items):
+def repair_polygons(items, *, simplify=None):
     """Remove subpixel self-intersections introduced by server generalization."""
     with TemporaryDirectory(prefix="stratgrid-map-") as directory:
         source = Path(directory) / "source.geojson"
         output = Path(directory) / "valid.geojson"
         write_json(source, {"type": "FeatureCollection", "features": items})
-        subprocess.run(
-            ["ogr2ogr", "-f", "GeoJSON", "-makevalid", "-lco", "RFC7946=YES", str(output), str(source)],
-            check=True,
-        )
+        options = ["-simplify", str(simplify)] if simplify is not None else []
+        subprocess.run(["ogr2ogr", "-f", "GeoJSON", "-makevalid", "-lco", "RFC7946=YES",
+                        *options, str(output), str(source)], check=True)
         return features(output.read_bytes())
+
+
+def german_regions(cache):
+    items = natural_earth("ne_10m_admin_1_states_provinces", cache, max_bytes=48_000_000)
+    states = [geographic_feature(item["geometry"], id=item["properties"]["iso_3166_2"],
+                                 country="DE", name=item["properties"]["name"])
+              for item in items if item["properties"]["adm0_a3"] == "DEU"]
+    if len(states) != 16 or len({item["properties"]["id"] for item in states}) != 16:
+        raise ValueError("Expected 16 distinct German states")
+    for item in sorted(repair_polygons(states, simplify=0.012), key=lambda row: row["properties"]["id"]):
+        geometry = item["geometry"]
+        geometry["coordinates"] = compact_coordinates(geometry["coordinates"], 4)
+        item["properties"]["label"] = label_point(geometry)
+        yield item
 
 
 def main():
@@ -251,6 +264,7 @@ def main():
     ne_meta = {"source": NE_URL, "license": "Public domain"}
     countries = list(map(country_feature, natural_earth("ne_50m_admin_0_countries", cache)))
     write_map(maps, "countries", countries, **ne_meta)
+    write_map(maps, "german-regions", german_regions(cache), **ne_meta)
     country_catalog = [item["properties"] for item in countries if item["properties"]["code"]]
     write_json(data / "countries.json", sorted(country_catalog, key=lambda item: item["code"]))
     write_map(maps, "places", place_features(cache), **ne_meta)

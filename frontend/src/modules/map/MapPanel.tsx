@@ -135,7 +135,8 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
   useEffect(() => {
     if (!element.current) return
     const instance = L.map(element.current, {
-      trackResize: false, scrollWheelZoom: false, zoomControl: false, attributionControl: false, zoomSnap: 0.25, zoomDelta: 0.75,
+      // Leaflet ignores fitBounds during an animated zoom, including a quick reset.
+      zoomAnimation: false, trackResize: false, scrollWheelZoom: false, zoomControl: false, attributionControl: false, zoomSnap: 0.25, zoomDelta: 0.75,
       minZoom: 1, maxZoom: 13, maxBounds: [[-83, -180], [86, 180]], worldCopyJump: false,
     })
     instance.createPane('area-overlay').style.zIndex = '420'

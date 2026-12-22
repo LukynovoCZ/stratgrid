@@ -146,7 +146,8 @@ export function RadiationMap({ stations, daily, sources, failed, dailyFailed, re
   useEffect(() => {
     if (!mapElement.current) return
     const instance = L.map(mapElement.current, {
-      trackResize: false, scrollWheelZoom: false, zoomControl: false, attributionControl: false,
+      // Leaflet ignores fitBounds during an animated zoom, including a quick reset.
+      zoomAnimation: false, trackResize: false, scrollWheelZoom: false, zoomControl: false, attributionControl: false,
       minZoom: 2, maxZoom: 11, zoomSnap: 0.25, maxBounds: [[-83, -180], [85, 180]],
     })
     instance.createPane('rad-daily-cells').style.zIndex = '420'

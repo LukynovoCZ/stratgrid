@@ -6,6 +6,8 @@ import { Empty, EventTime, PanelHeading, SourceLink } from '../../components/Ui'
 import { countryName, httpsLink, millis, time } from '../../services/data'
 import type { DataSource, RadiationArea, RadiationStation } from '../../types/data'
 import { centralBounds, getCountriesGeometry, type MapData } from '../map/mapData'
+import { observeMapSize } from '../map/mapSize'
+import { arrangeLabels } from '../map/mapLabels'
 import { MapRadiusTools } from '../map/MapRadiusTools'
 import type { MapDestination, RadiusKm } from '../map/nearby'
 import { gammaRate, median, nanoRate, radiationFresh, radiationStatistics, radiationSummary } from './radiationData'
@@ -126,6 +128,7 @@ export function RadiationMap({ stations, daily, sources, failed, dailyFailed, re
   const [placing, setPlacing] = useState(false)
   const [mode, setMode] = useState<Mode>('values')
   const [dailyVisible, setDailyVisible] = useState(true)
+  const automatic = useRef(true)
   const [viewport, setViewport] = useState(0)
   const title = text('Radiační mapa Evropy a Ruska', 'Radiation map of Europe and Russia')
   const dark = preferences.theme === 'dark'
@@ -156,10 +159,8 @@ export function RadiationMap({ stations, daily, sources, failed, dailyFailed, re
       if (!revealingPopup) setViewport(value => value + 1)
       revealingPopup = false
     })
-    const resize = new ResizeObserver(() => instance.invalidateSize({ animate: false }))
-    resize.observe(mapElement.current)
     setMap(instance)
-    return () => { resize.disconnect(); instance.remove() }
+    return () => { instance.remove() }
   }, [])
 
   function chooseDestination(next?: MapDestination) {
@@ -171,9 +172,12 @@ export function RadiationMap({ stations, daily, sources, failed, dailyFailed, re
   const fit = () => {
     map?.fitBounds(destination ? L.latLng(destination.coordinates).toBounds(radiusKm * 2000) : views[view].bounds,
       { padding: [14, 14], animate: false })
+    automatic.current = true
   }
 
-  useEffect(fit, [map, view, destination, radiusKm])
+  useEffect(() => {
+    if (map) return observeMapSize(map, automatic, fit)
+  }, [map, view, destination, radiusKm])
 
   useEffect(() => {
     if (!map || !destination) return
@@ -312,6 +316,10 @@ export function RadiationMap({ stations, daily, sources, failed, dailyFailed, re
     return () => { layer.remove() }
   }, [map, stations, daily, dailyVisible, olderVisible, mode, viewport, freshnessKey, locale, text, sources,
     destination, radiusKm, placing, onSelectStation])
+
+  useEffect(() => {
+    if (map && geometry) return arrangeLabels(mapElement.current)
+  }, [map, geometry, locale, viewport, stations, daily, dailyVisible, olderVisible, mode, freshnessKey])
 
   return <section className="panel map-panel radiation-map" aria-label={title}>
     <PanelHeading title={title} icon={<Layers size={18} />} />

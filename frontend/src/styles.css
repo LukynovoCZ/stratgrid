@@ -245,6 +245,8 @@ svg { flex-shrink: 0; }
 .carto-country { color: #819bad; font: 600 10.5px var(--mono); letter-spacing: .14em; opacity: .84; text-transform: uppercase; transform: translate(-50%, -50%); text-shadow: 0 1px 3px #0b1420; }
 .carto-city { color: #b7cad7; font-size: 9px; font-weight: 540; transform: translate(4px, -74%); text-shadow: 0 1px 4px #0b1420; }
 .carto-city::before { content: ""; position: absolute; top: 50%; left: -6px; width: 3px; height: 3px; border-radius: 50%; background: #88aaae; }
+.carto-city.carto-left { transform: translate(calc(-100% - 4px), -74%); }
+.carto-city.carto-left::before { left: auto; right: -6px; }
 .carto-capital { color: #eaf4fb; font-weight: 670; font-size: 11px; }
 [data-theme="light"] .carto-city, [data-theme="light"] .carto-country { color: #385769; text-shadow: 0 1px 3px #eff5f7; }
 [data-theme="light"] .carto-capital { color: #143b4b; }

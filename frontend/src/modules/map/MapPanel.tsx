@@ -8,6 +8,8 @@ import { routeLink } from '../../hooks/useRoute'
 import { currentAlert, hour, millis, publishedTime, scopeIncludes, time } from '../../services/data'
 import type { AlertRecord, EventRecord, PublicConfiguration, RadiationStation, Scope } from '../../types/data'
 import { gammaRate, radiationFresh } from '../alert/radiationData'
+import { observeMapSize } from './mapSize'
+import { arrangeLabels } from './mapLabels'
 import { administrativeFeatures, centralBounds, getGeometry, type FeatureProperties, type LayersData, type MapData } from './mapData'
 import type { MapCoordinates, MapDestination, RadiusKm } from './nearby'
 import 'leaflet/dist/leaflet.css'
@@ -104,6 +106,7 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
   const [layersOpen, setLayersOpen] = useState(false)
   const [zoom, setZoom] = useState(6)
   const [cluster, setCluster] = useState<string[]>([])
+  const automatic = useRef(true)
   const [viewport, setViewport] = useState(0)
   const colors = mapColors[preferences.theme]
   const isCzech = !destination && (scope === 'CZ' || country === 'CZ')
@@ -149,10 +152,7 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
     }
     instance.on('moveend', updateViewport)
     map.current = instance
-    const resize = new ResizeObserver(() => instance.invalidateSize({ animate: false }))
-    resize.observe(element.current)
     return () => {
-      resize.disconnect()
       instance.off('moveend', updateViewport)
       instance.remove()
       map.current = null
@@ -167,11 +167,14 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
       countryFeature ? L.geoJSON(countryFeature).getBounds() : null
     const fallback = country === 'CZ' || country === 'DE' || country === 'SK' ? country : scope
     instance.fitBounds(bounds?.isValid() ? bounds : extents[fallback], { padding: [padding, padding], animate: false, maxZoom: 8 })
+    automatic.current = true
     setZoom(instance.getZoom())
     setCluster([])
   }
 
-  useEffect(fit, [scope, full, country, countryFeature, destination, radiusKm])
+  useEffect(() => {
+    if (map.current) return observeMapSize(map.current, automatic, fit)
+  }, [scope, full, country, countryFeature, destination, radiusKm])
 
   useEffect(() => {
     const instance = map.current
@@ -288,14 +291,19 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
     }
     const localCities = new Set(['Praha', 'Brno', 'Ostrava', 'Plzeň', 'Liberec', 'Olomouc',
       'České Budějovice', 'Hradec Králové', 'Jihlava', 'Zlín', 'Karlovy Vary', 'Ústí nad Labem', 'Pardubice',
-      'Dresden', 'Wrocław', 'Linz', 'Wien', 'Bratislava', 'Görlitz', 'Regensburg', 'Bielsko-Biała'])
-    if (zoom >= 5.5) {
+      'Hamburg', 'Frankfurt', 'Munich', 'Dresden', 'Wrocław', 'Linz', 'Vienna', 'Bratislava', 'Görlitz', 'Regensburg', 'Bielsko-Biała'])
+    const germanView = !destination && (country || scope) === 'DE'
+    if (zoom >= 5.5 || (germanView && zoom >= 4.5)) {
+      const localized: Record<string, string> = locale === 'cs'
+        ? { Munich: 'Mnichov', Berlin: 'Berlín', Dresden: 'Drážďany', Vienna: 'Vídeň', Hamburg: 'Hamburk',
+            Kraków: 'Krakov', Budapest: 'Budapešť', Luxembourg: 'Lucemburk', Brussels: 'Brusel', Ljubljana: 'Lublaň', København: 'Kodaň' }
+        : { Praha: 'Prague', København: 'Copenhagen' }
       for (const feature of geometry.places.features as Feature<Point, FeatureProperties>[]) {
         const { name, capital } = feature.properties
         if (!capital && !localCities.has(name) && zoom < 8) continue
         const [lon, lat] = feature.geometry.coordinates
         if (!bounds.contains([lat, lon])) continue
-        addLabel(group, feature.geometry.coordinates as [number, number], name, capital ? 'carto-city carto-capital' : 'carto-city')
+        addLabel(group, feature.geometry.coordinates as [number, number], localized[name] ?? name, capital ? 'carto-city carto-capital' : 'carto-city')
       }
     }
     return () => { group.remove() }
@@ -352,6 +360,10 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
     }
     return () => { group.remove() }
   }, [geometry, pins, zoom, alerts, selectEvent, text])
+
+  useEffect(() => {
+    if (geometry && !osm) return arrangeLabels(element.current)
+  }, [geometry, osm, scope, country, destination, zoom, locale, viewport, pins])
 
   return <section className={'panel map-panel' + (full ? ' map-full' : '')}>
     <PanelHeading title={t('mapTitle')} icon={<MapIcon size={18} />} action={full

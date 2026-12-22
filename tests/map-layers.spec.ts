@@ -44,3 +44,31 @@ test('destination lookup recovers without retyping and supports aliases with cou
     await expect(page.locator('.map-radius-coverage').getByText(country, { exact: true })).toBeVisible()
   }
 })
+
+test('mobile basemap labels stay apart and inside the frame', async ({ page }) => {
+  await page.goto('./#/cz')
+  const border = page.locator('.leaflet-overlay-pane path[stroke="#6393AA" i]').first()
+  await expect(border).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  const relativeWidth = () => border.evaluate(node =>
+    node.getBoundingClientRect().width / node.closest('.map-frame')!.getBoundingClientRect().width)
+  await expect.poll(relativeWidth).toBeLessThan(1)
+  const labels = page.locator('.carto-city, .carto-country')
+  await expect(page.locator('.carto-capital').filter({ hasText: 'Praha' })).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  await expect.poll(() => labels.evaluateAll(elements => {
+    const map = document.querySelector('.map-frame')!.getBoundingClientRect()
+    const boxes = elements.filter(el => getComputedStyle(el).visibility !== 'hidden')
+      .map(el => el.getBoundingClientRect())
+    return boxes.length > 1 && boxes.every((box, i) =>
+      box.left >= map.left && box.top >= map.top && box.right <= map.right && box.bottom <= map.bottom &&
+      !boxes.slice(i + 1).some(other => box.left < other.right && box.right > other.left &&
+        box.top < other.bottom && box.bottom > other.top))
+  })).toBe(true)
+  await page.getByRole('button', { name: 'Přiblížit mapu' }).click()
+  await expect.poll(relativeWidth).toBeGreaterThan(1)
+  await page.setViewportSize({ width: 375, height: 844 })
+  await expect.poll(relativeWidth).toBeGreaterThan(1)
+  await page.getByRole('button', { name: 'Vrátit do výchozí oblasti' }).click()
+  await expect.poll(relativeWidth).toBeLessThan(1)
+})

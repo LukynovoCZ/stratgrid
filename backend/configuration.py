@@ -32,6 +32,7 @@ class MapSettings(Model):
 
 class Settings(Model):
     schema_version: Literal["1.0"]
+    methodology_version: str = Field(pattern=r"^\d+\.\d+$")
     timezone: Literal["Europe/Prague"]
     default_language: Literal["cs", "en"]
     default_geography: Literal["CZ", "SK", "EU", "WORLD"]

@@ -23,6 +23,10 @@ GitHub Pages serves static JSON snapshots. Every path is relative to the site ro
 
 The schema version is 1.0. Entity timestamps are ISO 8601 UTC. Null indicates an unknown value. Point geometry is GeoJSON WGS84 in longitude/latitude order. Czech warning boundaries reference stable region and district identifiers. Keys preserve their identity over routine refreshes. An event carries provenance, verification, independence, relevance, status, severity, and revision fields. A briefing's citations resolve to articles from its referenced events.
 
+Use `status.json` to check `generated_at` before downloading the dashboard. The dashboard embeds the same generation under `status.generated_at`. Allow for short-lived mismatches during publication and keep the last validated snapshot. Only `last_successful_update` represents a successful source read. Check the relevant individual sources for scope and freshness.
+
+`status.json` includes `metrics.archive_limited` when produced by the current collector. A true value means a per-source, internal observation or public event limit affected the retained data. Older snapshots may omit this flag. A false value offers no guarantee that upstream feeds cover all incidents. Coverage history uses `methodology_version` independently of the schema version.
+
 Events and warnings may outlive their presence in a source feed. Check validity and coverage before interpreting zero active alerts. The publisher's regular target is 30 minutes and the scheduler can delay a run. Use status.generated_at for snapshot generation and last_successful_update for the actual last successful ingestion. Connector-level state is more specific. Duration comparisons overlap only where recorded data is available. [Methodology](../METHODOLOGY.md)
 
 Machine-readable schemas can be obtained from Pydantic model_json_schema, for example:

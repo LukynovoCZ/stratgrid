@@ -1,19 +1,18 @@
 import { Radiation } from 'lucide-react'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useUi } from '../../components/context'
-import { Empty, EventTime, LinkAction, PageHeading, PanelHeading, SourceLink } from '../../components/Ui'
+import { CountrySelect, Empty, EventTime, LinkAction, PageHeading, PanelHeading, SourceLink } from '../../components/Ui'
 import { EventRows } from '../../components/EventRows'
 import { routeLink } from '../../hooks/useRoute'
-import { countryName, hour, millis } from '../../services/data'
+import { countryName, europeanCountries, hour, millis } from '../../services/data'
 import type { Dataset, DataSource, RadiationStation } from '../../types/data'
-import { pointDistance } from '../map/nearby'
+import { pointDistance, type MapDestination, type RadiusKm } from '../map/nearby'
 import { gammaRate, radiationFresh, radiationStatistics, radiationSummary, useRadiation } from './radiationData'
 
 const RadiationMap = lazy(() => import('./RadiationMap').then(module => ({ default: module.RadiationMap })))
 const RadiationTrend = lazy(() => import('./RadiationTrend').then(module => ({ default: module.RadiationTrend })))
 
-function coincidentReadings(stations: RadiationStation[], now: number) {
-  const elevated = stations.filter(station => station.review && radiationFresh(station, now))
+function coincidentReadings(elevated: RadiationStation[]) {
   return elevated.some((station, index) => {
     const [lon, lat] = station.geometry.coordinates
     const at = millis(station.measured_at)
@@ -23,22 +22,45 @@ function coincidentReadings(stations: RadiationStation[], now: number) {
   })
 }
 
+function normalize(value: string) {
+  return value.trim().toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').replaceAll('ł', 'l').replaceAll('ß', 'ss')
+}
+
 export function RadiationReadings({ stations, failed, sources, selectedId, onSelect }: {
   stations?: RadiationStation[]; failed: boolean; sources: DataSource[]; selectedId?: string; onSelect: (id: string) => void;
 }) {
   const { locale, now, t, text } = useUi()
   const [query, setQuery] = useState('')
+  const [country, setCountry] = useState('')
   const [limit, setLimit] = useState(24)
   const trend = useRef<HTMLDivElement>(null)
   const radSources = sources.filter(source => source.monitoring_topics?.includes('radiation'))
-  const available = stations?.filter(station => radiationFresh(station, now)).length ?? 0
-  const sortPriority = (station: RadiationStation) => station.id === selectedId ? 3 :
-    radiationFresh(station, now) ? (station.review ? 2 : 1) : 0
-  const listed = stations?.filter(station => station.id === selectedId ||
-    station.name.toLocaleLowerCase(locale).includes(query.trim().toLocaleLowerCase(locale)))
-    .sort((left, right) => sortPriority(right) - sortPriority(left) || left.name.localeCompare(right.name, locale)) ?? []
+  // Normalize and collate once per snapshot. Typing only filters the pre-sorted index.
+  const sorted = useMemo(() => {
+    const collator = new Intl.Collator(locale)
+    return (stations ?? []).map(station => ({ station, name: normalize(station.name) }))
+      .sort((left, right) => collator.compare(left.station.name, right.station.name))
+  }, [stations, locale])
+  const { ranked, available, coincident } = useMemo(() => {
+    const review = [], current = [], old = []
+    for (const row of sorted) {
+      if (!radiationFresh(row.station, now)) old.push(row)
+      else if (row.station.review) review.push(row)
+      else current.push(row)
+    }
+    return { ranked: [...review, ...current, ...old], available: review.length + current.length,
+      coincident: coincidentReadings(review.map(row => row.station)) }
+  }, [sorted, now])
+  const term = normalize(query)
+  const listed = ranked.filter(({ station, name }) => (!country || country === station.country) && name.includes(term))
+  const selectedIndex = listed.findIndex(row => row.station.id === selectedId)
+  if (selectedIndex > 0) listed.unshift(...listed.splice(selectedIndex, 1))
   const bySource = new Map(radSources.map(source => [source.id, source]))
   const chosen = stations?.find(station => station.id === selectedId)
+
+  useEffect(() => {
+    if (country && !stations?.some(station => station.country === country)) setCountry('')
+  }, [country, stations])
 
   useEffect(() => {
     if (chosen) trend.current?.scrollIntoView({ block: 'nearest' })
@@ -52,22 +74,30 @@ export function RadiationReadings({ stations, failed, sources, selectedId, onSel
       {failed && <p role="status">{text('Aktualizace se nezdařila. U dostupných údajů zkontroluj čas měření.',
         'The refresh failed. Check the observation times on any available readings.')}</p>}
       {stations && <p>{text('Stanice s měřením za poslední 3 hodiny', 'Stations reporting in the past 3 hours')} · {available} / {stations.length}</p>}
-      {stations && coincidentReadings(stations, now) && <p className="notice" role="status"><Radiation size={18} aria-hidden="true" />
+      {coincident && <p className="notice" role="status"><Radiation size={18} aria-hidden="true" />
         {text('Souběžná odchylka na více stanicích k ověření. Příčina je neznámá.',
           'Concurrent departures at multiple stations for review. Cause unknown.')}</p>}
       {!stations && !failed && <Empty>{t('loading')}</Empty>}
       {stations && stations.length === 0 && <Empty>{text('V oblasti nejsou dostupná automatická měření.',
         'No automated readings are available in this area.')}</Empty>}
       {chosen && <div ref={trend} className="radiation-trend">
+        <button type="button" className="text-link" onClick={() => onSelect('')}>{text('Zavřít průběh', 'Close history')}</button>
         <Suspense fallback={<Empty>{t('loading')}</Empty>}><RadiationTrend station={chosen} /></Suspense>
       </div>}
       {!!stations?.length && <>
-        <label className="radiation-search">
-          {text('Vyhledat stanici', 'Find a station')}
-          <input type="search" className="control" value={query} onChange={event => { setQuery(event.target.value); setLimit(24) }} />
-        </label>
+        <div className="filter-controls">
+          <label className="radiation-search">
+            {text('Vyhledat stanici', 'Find a station')}
+            <input type="search" className="control" value={query} onChange={event => { setQuery(event.target.value); setLimit(24) }} />
+          </label>
+          <label className="radiation-search">
+            {text('Země stanice', 'Station country')}
+            <CountrySelect records={stations} value={country} onChange={code => { setCountry(code); setLimit(24) }} />
+          </label>
+          <span role="status" className="muted">{text('Nalezené stanice', 'Matching stations')} · {listed.length}</span>
+        </div>
         {listed.length === 0 && <Empty />}
-        <ul className="radiation-readings">{listed.slice(0, limit).map(station => {
+        <ul className="radiation-readings">{listed.slice(0, limit).map(({ station }) => {
           const fresh = radiationFresh(station, now)
           const source = bySource.get(station.source_id)
           const [cs, en] = radiationStatistics[station.statistic ?? 'hourly-mean']
@@ -110,15 +140,17 @@ export function RadiationReadings({ stations, failed, sources, selectedId, onSel
   </section>
 }
 
-function RadiationCoverage({ sources, stations }: { sources: DataSource[]; stations: RadiationStation[] }) {
+function RadiationCoverage({ sources, stations, nearby }: { sources: DataSource[]; stations: RadiationStation[]; nearby: boolean }) {
   const { locale, now, text } = useUi()
   const networks = sources.filter(source => source.connector === 'enabled' && source.method !== 'roshydromet-daily' &&
     source.monitoring_topics?.includes('radiation'))
-  return <section className="panel page-section" aria-label={text('Měření podle zemí', 'Readings by country')}>
-    <PanelHeading title={text('Měření podle zemí', 'Readings by country')} />
+  const title = nearby ? text('Měření v okolí špendlíku', 'Readings around the pin') : text('Měření podle zemí', 'Readings by country')
+  return <section className="panel page-section" aria-label={title}>
+    <PanelHeading title={title} />
     <ul className="radiation-coverage">
       {networks.map(source => {
         const readings = stations.filter(station => station.source_id === source.id)
+        if (nearby && !readings.length) return null
         const summary = radiationSummary(readings, now)
         const [cs, en] = radiationStatistics[readings[0]?.statistic ?? 'hourly-mean']
         return <li key={source.id}>
@@ -135,9 +167,16 @@ function RadiationCoverage({ sources, stations }: { sources: DataSource[]; stati
 }
 
 export function RadiationPage({ data }: { data: Dataset }) {
-  const { preferences, t, text } = useUi()
-  const { stations, failed, daily, dailyFailed } = useRadiation(true, true)
+  const { preferences, t, text, now } = useUi()
+  const { stations, failed, daily, dailyFailed, retry } = useRadiation(true, true)
   const [selectedStation, setSelectedStation] = useState<string>()
+  const [destination, setDestination] = useState<MapDestination>()
+  const [radiusKm, setRadiusKm] = useState<RadiusKm>(150)
+  const [olderVisible, setOlderVisible] = useState(true)
+  const inRange = useMemo(() => stations?.filter(row => europeanCountries.has(row.country) && row.country !== 'RU' &&
+    (!destination || pointDistance(destination.coordinates, row.geometry.coordinates) <= radiusKm)), [stations, destination, radiusKm])
+  const visible = useMemo(() => olderVisible ? inRange : inRange?.filter(row => radiationFresh(row, now)),
+    [inRange, olderVisible, now])
   const related = data.events.filter(event => event.category === 'nuclear-safety')
   const keywords = data.categories.find(category => category.id === 'nuclear-safety')?.rules ?? []
   const relatedSources = data.sources.filter(source => source.monitoring_topics?.includes('nuclear-safety'))
@@ -148,11 +187,13 @@ export function RadiationPage({ data }: { data: Dataset }) {
       'Compare current gamma dose rates, observation times and each station’s usual background.',
     )} action={<a className="button" href={routeLink('map', { scope: 'CZ', radiation: '1' })}>{t('mapView')}</a>} />
     <Suspense fallback={<section className="panel map-loading"><Empty>{t('loading')}</Empty></section>}>
-      <RadiationMap stations={stations} daily={daily} sources={data.sources} failed={failed} dailyFailed={dailyFailed}
-        onSelectStation={setSelectedStation} />
+      <RadiationMap stations={visible} daily={daily} sources={data.sources} failed={failed} dailyFailed={dailyFailed} retry={retry}
+        destination={destination} setDestination={setDestination} radiusKm={radiusKm} setRadiusKm={setRadiusKm}
+        olderVisible={olderVisible} setOlderVisible={setOlderVisible} onSelectStation={setSelectedStation} />
     </Suspense>
-    <RadiationCoverage stations={stations ?? []} sources={data.sources} />
-    <RadiationReadings stations={stations} failed={failed} sources={data.sources} selectedId={selectedStation} onSelect={setSelectedStation} />
+    {visible && (!destination || visible.length > 0) &&
+      <RadiationCoverage stations={visible} sources={data.sources} nearby={!!destination} />}
+    <RadiationReadings stations={visible} failed={failed} sources={data.sources} selectedId={selectedStation} onSelect={setSelectedStation} />
     <section className="panel page-section">
       <PanelHeading title={text('Jaderná a radiační bezpečnost', 'Nuclear and radiological safety')}
         action={<LinkAction href={routeLink('news', { scope: 'WORLD', category: 'nuclear-safety' })}>{t('allNews')}</LinkAction>} />

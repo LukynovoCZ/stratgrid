@@ -93,11 +93,11 @@ sources:
     name: Hasičský záchranný sbor České republiky
     short_name: HZS ČR
     type: primary
-    homepage: https://hzscr.gov.cz/
+    homepage: https://hzscr.cz/
     method: manual
     languages: [cs]
     coverage: [CZ]
-    usage: Official news and population protection information. Public links.
+    usage: Temporary official website during the outage. Historical citations retain the original addresses.
     connector: link_only
     source_trust: authoritative
     origin_group: hzs

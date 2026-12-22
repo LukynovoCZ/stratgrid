@@ -33,6 +33,16 @@ flowchart LR
 
 Collectors are isolated by parser and validated registry entries. Every connector has a finite request budget and its own runtime state. The next run resumes normalized observations, validators, and last successful timestamps. An errored connector retains its last valid records. Archive and analytics have synchronized evidence IDs.
 
+Up to four collectors run in parallel. Requests to the same host share a pacing rule, including redirects and retries. Workers return isolated results and actual attempt timestamps. A single merge step applies them in registry order.
+
+## Browser loading and recovery
+
+The overview preloads the dashboard and requests the local Central European basemap for Czechia, Slovakia and Germany. Broader views load wider geography. Page modules and search load on demand. Radiation resources are validated separately and reused within the current dashboard generation.
+
+A visible tab checks the small status file every five minutes and after a sufficiently long absence. Manual refresh and restored connectivity also trigger checks. The dashboard reloads only when the generation advances. A failed check keeps any displayed snapshot with a warning. A successful check alone cannot advance the collection timestamp.
+
+First-time service worker registration waits four seconds after page load. Installation downloads offline assets, including world boundaries and destination search. Installation cost is separate from the initial view. A build fingerprint rotates the cache when the shell, code or bundled geography changes. Status probes always use the network. The worker marks offline API responses and checks the dashboard shape and generation before replacing its cached copy.
+
 ## State and release
 
 - UTC persists in every timestamp field. Europe/Prague controls display and daily briefing boundaries.

@@ -6,12 +6,12 @@ import { useGeographicFilter } from '../../hooks/useGeographicFilter'
 import { CountrySelect, CategoryIcon, Empty, EventTime, PageHeading, PanelHeading, ScopeSelect, SeverityBadge, SeveritySelect } from '../../components/Ui'
 import { asset, countryName, currentAlert, httpsLink, millis } from '../../services/data'
 import type { Dataset, Severity } from '../../types/data'
-import { AreaSelects, toScope } from '../archive/EventBrowser'
+import { AreaSelects, toScope } from '../archive/AreaSelects'
 
 const tabs = ['active', 'upcoming', 'past', 'all'] as const
 
 export function Alerts({ data, params }: { data: Dataset; params: URLSearchParams }) {
-  const { t, locale, preferences, now, selectEvent, text } = useUi()
+  const { t, locale, preferences, now, selectEvent, text, update } = useUi()
   const area = useGeographicFilter(toScope(params.get('scope'), preferences.scope), params.get('country'))
   const [tab, setTab] = useState<typeof tabs[number]>('active')
   const [severity, setSeverity] = useState<Severity | ''>('')
@@ -27,7 +27,8 @@ export function Alerts({ data, params }: { data: Dataset; params: URLSearchParam
   const weatherConnectors = data.sources.filter(source => source.connector === 'enabled' && source.default_category === 'weather-warnings' &&
     (area.country ? source.coverage.includes(area.country) :
       area.scope === 'WORLD' || area.scope === 'EU' || source.coverage.includes(area.scope)))
-  const hasFresh = weatherConnectors.some(source => source.availability === 'healthy' &&
+  const hiddenWeather = preferences.hiddenCategories.includes('weather-warnings')
+  const hasFresh = weatherConnectors.length > 0 && weatherConnectors.every(source => source.availability === 'healthy' &&
     now - millis(source.last_success_at) <= data.status.stale_after_minutes * 60_000)
   const events = new Map(data.events.map(event => [event.event_id, event]))
   return <>
@@ -37,7 +38,13 @@ export function Alerts({ data, params }: { data: Dataset; params: URLSearchParam
       'V této oblasti nemáme čerstvé potvrzení pokrytí výstrah. Zkontrolujte oficiální zdroj.',
       'This area has no freshly checked warning coverage. Consult the official issuing service.',
     )}</div>}
-    <div className="panel filter-panel filter-controls">
+    {hiddenWeather && weatherConnectors.length > 0 && <div className="notice" role="status">
+      <BellRing size={17} aria-hidden="true" />{text('Meteorologické výstrahy jsou skryté.', 'Weather warnings are hidden.')}
+      <button type="button" className="text-link" onClick={() => update({
+        hiddenCategories: preferences.hiddenCategories.filter(id => id !== 'weather-warnings'),
+      })}>{text('Zapnout počasí', 'Enable weather')}</button>
+    </div>}
+    <div className="panel filter-panel filter-controls" onChange={() => setLimit(25)}>
       <ScopeSelect value={area.scope} onChange={area.changeScope} />
       <CountrySelect records={data.alerts} value={area.country} onChange={area.changeCountry} />
       <SeveritySelect value={severity} onChange={setSeverity} />
@@ -50,7 +57,7 @@ export function Alerts({ data, params }: { data: Dataset; params: URLSearchParam
         <div role="group" className="segmented alert-tabs" aria-label={t('alerts')}>{tabs.map(value => <button type="button" key={value}
           aria-pressed={tab === value} onClick={() => { setTab(value); setLimit(25) }}>{labels[value]}</button>)}</div>
       } />
-      {!alerts.length ? <Empty>{hasFresh && tab === 'active' ? text('Sledované zdroje neevidují platné výstrahy v tomto výběru.', 'Monitored sources have no active warnings in this selection.') : t('empty')}</Empty>
+      {!alerts.length ? <Empty>{hasFresh && !hiddenWeather && tab === 'active' ? text('Sledované zdroje neevidují platné výstrahy v tomto výběru.', 'Monitored sources have no active warnings in this selection.') : t('empty')}</Empty>
         : <ul className="event-list">{alerts.slice(0, limit).map(alert => {
           const event = events.get(alert.event_id)
           const state = currentAlert(alert, now)

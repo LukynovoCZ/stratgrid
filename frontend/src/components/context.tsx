@@ -7,6 +7,7 @@ export interface UiState {
   update: (preferences: Partial<Preferences>) => void
   reset: () => void
   now: number
+  generation?: string
   selectEvent: (event: EventRecord) => void
 }
 

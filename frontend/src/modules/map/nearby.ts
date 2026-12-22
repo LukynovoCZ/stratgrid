@@ -16,6 +16,23 @@ export function pointDistance([latitude, longitude]: MapCoordinates, [lon, lat]:
   return 2 * earthKm * Math.asin(Math.sqrt(Math.min(1, a)))
 }
 
+// Map layers are immutable. Reuse bounding boxes when the user moves the pin or changes its radius.
+const ringBounds = new WeakMap<Position[], { west: number; east: number; south: number; north: number }>()
+
+function boundsFor(ring: Position[]) {
+  const cached = ringBounds.get(ring)
+  if (cached) return cached
+  const bounds = { west: 180, east: -180, south: 90, north: -90 }
+  for (const [lon, lat] of ring) {
+    bounds.west = Math.min(bounds.west, lon)
+    bounds.east = Math.max(bounds.east, lon)
+    bounds.south = Math.min(bounds.south, lat)
+    bounds.north = Math.max(bounds.north, lat)
+  }
+  ringBounds.set(ring, bounds)
+  return bounds
+}
+
 function geometryInRadius(geometry: Geometry, [latitude, longitude]: MapCoordinates, radiusKm: RadiusKm) {
   const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] :
     geometry.type === 'MultiPolygon' ? geometry.coordinates : []
@@ -23,16 +40,11 @@ function geometryInRadius(geometry: Geometry, [latitude, longitude]: MapCoordina
   const northLimit = radiusKm / kmPerDegree
   const lonScale = kmPerDegree * Math.cos(latitude * radians)
   function ringRelation(ring: Position[]) {
-    let west = 180
-    let east = -180
-    for (const [lon] of ring) {
-      west = Math.min(west, lon)
-      east = Math.max(east, lon)
-    }
+    const { west, east, south, north } = boundsFor(ring)
+    if (latitude + northLimit < south || latitude - northLimit > north) return 'outside'
     // The source splits polygons at the antimeridian. Compare each ring with the closest copy of the pin.
     const queryLongitude = longitude + 360 * Math.round(((west + east) / 2 - longitude) / 360)
     let inside = false
-    let touches = false
     for (let i = 1; i < ring.length; i++) {
       const [lonA, latA] = ring[i - 1]
       const [lonB, latB] = ring[i]
@@ -51,21 +63,16 @@ function geometryInRadius(geometry: Geometry, [latitude, longitude]: MapCoordina
       const ratio = Math.max(0, Math.min(1, -(x * dx + y * dy) / lengthSquared))
       // The local projection locates the closest point. Measure the final distance on the sphere.
       if (pointDistance([latitude, longitude], [lonA + (lonB - lonA) * ratio, latA + (latB - latA) * ratio]) <= radiusKm) {
-        touches = true
+        return 'touches'
       }
     }
-    return { inside, touches }
+    return inside ? 'inside' : 'outside'
   }
 
   return polygons.some(([outline, ...holes]) => {
     if (!outline) return false
     const exterior = ringRelation(outline)
-    if (exterior.touches) return true
-    if (!exterior.inside) return false
-    return !holes.some(hole => {
-      const interior = ringRelation(hole)
-      return interior.inside && !interior.touches
-    })
+    return exterior === 'touches' || (exterior === 'inside' && !holes.some(hole => ringRelation(hole) === 'inside'))
   })
 }
 

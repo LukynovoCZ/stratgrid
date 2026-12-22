@@ -1,0 +1,13 @@
+.archive-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.archive-date .control { padding-inline: 8px; }
+@media (max-width: 650px) {
+  .archive-date { flex: 1 1 140px; }
+  .archive-date .control { width: 100%; }
+}

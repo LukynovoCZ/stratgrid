@@ -3,12 +3,12 @@ import type { Feature, Geometry, Point } from 'geojson'
 import { ArrowUpRight, Crosshair, Layers, Map as MapIcon, Minus, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useUi } from '../../components/context'
-import { Empty, PanelHeading, ScopeSelect } from '../../components/Ui'
+import { PanelHeading, PeriodSelect, ScopeSelect } from '../../components/Ui'
 import { routeLink } from '../../hooks/useRoute'
-import { currentAlert, scopeIncludes, time } from '../../services/data'
+import { currentAlert, hour, millis, publishedTime, scopeIncludes, time } from '../../services/data'
 import type { AlertRecord, EventRecord, PublicConfiguration, RadiationStation, Scope } from '../../types/data'
 import { gammaRate, radiationFresh } from '../alert/radiationData'
-import { administrativeFeatures, getGeometry, type FeatureProperties, type LayersData, type MapData } from './mapData'
+import { administrativeFeatures, centralBounds, getGeometry, type FeatureProperties, type LayersData, type MapData } from './mapData'
 import type { MapCoordinates, MapDestination, RadiusKm } from './nearby'
 import 'leaflet/dist/leaflet.css'
 
@@ -81,9 +81,10 @@ function pinData(geometry: LayersData, events: EventRecord[], alerts: AlertRecor
   return result
 }
 
-export function MapPanel({ events, alerts, scope, country, onScope, configuration, full = false, mapLinkQuery,
+export function MapPanel({ events, alerts, scope, country, onScope, configuration, full = false, mapLinkQuery, period, onPeriod,
   destination, radiusKm, onPick, onGeometry, radiation }: {
   events: EventRecord[]; alerts: AlertRecord[]; scope: Scope; onScope: (scope: Scope) => void;
+  period?: number; onPeriod?: (period: number) => void;
   country?: string; configuration?: PublicConfiguration; full?: boolean; mapLinkQuery?: Record<string, string>;
   destination?: MapDestination; radiusKm?: RadiusKm; onPick?: (coordinates: MapCoordinates) => void;
   onGeometry?: (geometry: LayersData) => void;
@@ -93,7 +94,7 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
   const element = useRef<HTMLDivElement>(null)
   const map = useRef<LeafletMap | null>(null)
   const [geometry, setGeometry] = useState<LayersData>()
-  const [mapFailed, setMapFailed] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const [retry, setRetry] = useState(0)
   const [districts, setDistricts] = useState(true)
   const [regional, setRegional] = useState(false)
@@ -102,46 +103,57 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
   const [osm, setOsm] = useState(configuration?.map.default_layer === 'osm')
   const [layersOpen, setLayersOpen] = useState(false)
   const [zoom, setZoom] = useState(6)
-  const [cluster, setCluster] = useState<EventRecord[]>([])
+  const [cluster, setCluster] = useState<string[]>([])
+  const [viewport, setViewport] = useState(0)
   const colors = mapColors[preferences.theme]
   const isCzech = !destination && (scope === 'CZ' || country === 'CZ')
-  const countryFeature = !country || destination ? undefined : country === 'CZ'
-    ? geometry?.['czech-country'].features[0]
-    : geometry?.countries.features.find(feature => feature.properties.code === country)
+  const localScope = ['CZ', 'DE', 'SK'].includes(country || scope)
+  const central = !expanded && (destination && radiusKm
+    ? L.latLngBounds(centralBounds).contains(L.latLng(destination.coordinates).toBounds(radiusKm * 2000))
+    : localScope)
+  const countryFeature = !country || destination || localScope ? undefined :
+    geometry?.countries.features.find(feature => feature.properties.code === country)
   const radiationEnabled = radiation?.enabled
   const radiationStations = radiation?.stations
   const selectStation = radiation?.onSelect
   const picking = !!onPick
-  const staleStations = radiationStations?.filter(station => !radiationFresh(station, now)).map(station => station.id).join(',')
+  const staleStations = useMemo(() => radiationStations?.filter(station => !radiationFresh(station, now)).map(station => station.id).join(','), [radiationStations, now])
 
   useEffect(() => {
     let cancelled = false
-    void getGeometry().then(result => {
+    void getGeometry(central).then(result => {
       if (cancelled) return
       setGeometry(result)
-      setMapFailed(false)
       onGeometry?.(result)
     })
-      .catch(() => { if (!cancelled) setMapFailed(true) })
     return () => { cancelled = true }
-  }, [retry, onGeometry])
+  }, [retry, onGeometry, central])
 
   useEffect(() => {
     if (!element.current) return
     const instance = L.map(element.current, {
-      scrollWheelZoom: false, zoomControl: false, attributionControl: false, zoomSnap: 0.25, zoomDelta: 0.75,
+      trackResize: false, scrollWheelZoom: false, zoomControl: false, attributionControl: false, zoomSnap: 0.25, zoomDelta: 0.75,
       minZoom: 1, maxZoom: 13, maxBounds: [[-83, -180], [86, 180]], worldCopyJump: false,
     })
+    instance.createPane('area-overlay').style.zIndex = '420'
+    instance.getPane('area-overlay')!.style.pointerEvents = 'none'
     instance.createPane('geography-labels').style.zIndex = '460'
     instance.getPane('geography-labels')!.style.pointerEvents = 'none'
     instance.createPane('radiation-stations').style.zIndex = '455'
     const change = () => setZoom(instance.getZoom())
     instance.on('zoomend', change)
+    const coverage = L.latLngBounds(centralBounds)
+    const updateViewport = () => {
+      if (!coverage.contains(instance.getBounds())) setExpanded(true)
+      setViewport(value => value + 1)
+    }
+    instance.on('moveend', updateViewport)
     map.current = instance
-    const resize = new ResizeObserver(() => instance.invalidateSize({ pan: false }))
+    const resize = new ResizeObserver(() => instance.invalidateSize({ animate: false }))
     resize.observe(element.current)
     return () => {
       resize.disconnect()
+      instance.off('moveend', updateViewport)
       instance.remove()
       map.current = null
     }
@@ -153,12 +165,13 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
     const padding = instance.getSize().x < 550 ? 18 : 31
     const bounds = destination && radiusKm ? L.latLng(destination.coordinates).toBounds(radiusKm * 2000) :
       countryFeature ? L.geoJSON(countryFeature).getBounds() : null
-    instance.fitBounds(bounds?.isValid() ? bounds : extents[scope], { padding: [padding, padding], animate: false, maxZoom: 8 })
+    const fallback = country === 'CZ' || country === 'DE' || country === 'SK' ? country : scope
+    instance.fitBounds(bounds?.isValid() ? bounds : extents[fallback], { padding: [padding, padding], animate: false, maxZoom: 8 })
     setZoom(instance.getZoom())
     setCluster([])
   }
 
-  useEffect(fit, [scope, full, countryFeature, destination, radiusKm])
+  useEffect(fit, [scope, full, country, countryFeature, destination, radiusKm])
 
   useEffect(() => {
     const instance = map.current
@@ -186,7 +199,7 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
     const group = L.layerGroup().addTo(instance)
     const color = preferences.theme === 'dark' ? '#85d8ed' : '#067087'
     L.circle(destination.coordinates, { radius: radiusKm * 1000, color, weight: 2,
-      fillColor: color, fillOpacity: 0.12, interactive: false, className: 'map-radius-circle' }).addTo(group)
+      fillColor: color, fillOpacity: 0.12, interactive: false, className: 'map-radius-circle', pane: 'area-overlay' }).addTo(group)
     L.marker(destination.coordinates, {
       icon: L.divIcon({ className: 'map-destination-icon', iconAnchor: [10, 23], iconSize: [20, 23] }),
       zIndexOffset: 1000, interactive: false, keyboard: false,
@@ -205,9 +218,11 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
     const instance = map.current
     if (!instance || !geometry || !radiationEnabled || !radiationStations?.length) return
     const group = L.layerGroup().addTo(instance)
+    const bounds = instance.getBounds().pad(0.15)
     const stale = new Set(staleStations?.split(','))
     for (const station of radiationStations) {
       const [longitude, latitude] = station.geometry.coordinates
+      if (!bounds.contains([latitude, longitude])) continue
       const color = stale.has(station.id) ? colors.border : station.review ? '#e5a84e' : '#58c0a2'
       const marker = L.circleMarker([latitude, longitude], {
         radius: zoom >= 7 ? 5 : 3, color, weight: 1, fillColor: color, fillOpacity: 0.8,
@@ -219,13 +234,16 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
           label.textContent = station.name + ' · ' + gammaRate(station.dose_usv_h, locale) +
             ' · ' + time(station.measured_at, locale) + (stale.has(station.id) ? ' · ' + t('stale') : '')
           return label
-        })
+        }, { autoPan: false })
         marker.on('click', () => selectStation?.(station.id))
       }
     }
     return () => { group.remove() }
-  }, [colors.border, geometry, radiationEnabled, radiationStations, picking, zoom, locale, selectStation, t, staleStations])
+  }, [colors.border, geometry, radiationEnabled, radiationStations, picking, zoom, locale, selectStation, t, staleStations, viewport])
 
+  const showCzech = isCzech || zoom > 5
+  const showDistricts = districts && zoom >= 5.7
+  const showGerman = scope === 'DE' || country === 'DE' || zoom >= 6
   useEffect(() => {
     const instance = map.current
     if (!instance || !geometry) return
@@ -235,49 +253,63 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
         color: colors.border, weight: 1, fillColor: colors.foreign, fillOpacity: 1,
       } }).addTo(group)
     }
-    if (isCzech || zoom > 5) {
+    if (showCzech) {
       if (!osm) {
         L.geoJSON(geometry['czech-country'], { interactive: false, style: {
           color: colors.outline, weight: 1.6, fillColor: colors.czech, fillOpacity: 1,
         } }).addTo(group)
         L.geoJSON(geometry.rivers, { interactive: false, style: { color: colors.river, weight: 1, opacity: 0.8 } }).addTo(group)
       }
-      if (districts && zoom >= 5.7) {
+      if (showDistricts) {
         L.geoJSON(geometry['czech-districts'], { interactive: false, style: { color: colors.district, weight: 0.65, fill: false } }).addTo(group)
       }
       L.geoJSON(geometry['czech-regions'], { interactive: false, style: { color: colors.region, weight: 1, fill: false } }).addTo(group)
     }
-    if (!osm && (scope === 'DE' || country === 'DE' || zoom >= 6)) {
+    if (!osm && showGerman) {
       L.geoJSON(geometry['german-regions'], { interactive: false, style: { color: colors.region, weight: 0.85, fill: false } }).addTo(group)
     }
-    if (!osm) {
-      const context = new Set(['DE', 'PL', 'AT', 'SK'])
-      for (const feature of geometry.countries.features) {
-        const { code, name, label } = feature.properties
-        if (!label || (!destination && scope !== 'WORLD' && !scopeIncludes(scope, code ?? null) && !context.has(code ?? ''))) continue
-        if ((!destination && scope === 'WORLD' && !country) || (isCzech && zoom <= 5.5)) continue
-        if (isCzech && code === 'CZ') continue
-        addLabel(group, label, code ? new Intl.DisplayNames([locale], { type: 'region' }).of(code) ?? name : name,
-          'carto-country')
-      }
-      const localCities = new Set(['Praha', 'Brno', 'Ostrava', 'Plzeň', 'Liberec', 'Olomouc',
-        'České Budějovice', 'Hradec Králové', 'Jihlava', 'Zlín', 'Karlovy Vary', 'Ústí nad Labem', 'Pardubice',
-        'Dresden', 'Wrocław', 'Linz', 'Wien', 'Bratislava', 'Görlitz', 'Regensburg', 'Bielsko-Biała'])
-      if (zoom >= 5.5) {
-        for (const feature of geometry.places.features as Feature<Point, FeatureProperties>[]) {
-          const { name, capital } = feature.properties
-          if (!capital && !localCities.has(name) && zoom < 8) continue
-          addLabel(group, feature.geometry.coordinates as [number, number], name, capital ? 'carto-city carto-capital' : 'carto-city')
-        }
+    return () => { group.remove() }
+  }, [geometry, colors, showGerman, showCzech, showDistricts, osm])
+
+  useEffect(() => {
+    const instance = map.current
+    if (!instance || !geometry || osm) return
+    const group = L.layerGroup().addTo(instance)
+    const bounds = instance.getBounds().pad(0.15)
+    const names = new Intl.DisplayNames([locale], { type: 'region' })
+    const context = new Set(['DE', 'PL', 'AT', 'SK'])
+    for (const feature of geometry.countries.features) {
+      const { code, name, label } = feature.properties
+      if (!label || !bounds.contains([label[1], label[0]]) || (!destination && scope !== 'WORLD' && !scopeIncludes(scope, code ?? null) && !context.has(code ?? ''))) continue
+      if ((!destination && scope === 'WORLD' && !country) || (isCzech && zoom <= 5.5)) continue
+      if (isCzech && code === 'CZ') continue
+      addLabel(group, label, code ? names.of(code) ?? name : name,
+        'carto-country')
+    }
+    const localCities = new Set(['Praha', 'Brno', 'Ostrava', 'Plzeň', 'Liberec', 'Olomouc',
+      'České Budějovice', 'Hradec Králové', 'Jihlava', 'Zlín', 'Karlovy Vary', 'Ústí nad Labem', 'Pardubice',
+      'Dresden', 'Wrocław', 'Linz', 'Wien', 'Bratislava', 'Görlitz', 'Regensburg', 'Bielsko-Biała'])
+    if (zoom >= 5.5) {
+      for (const feature of geometry.places.features as Feature<Point, FeatureProperties>[]) {
+        const { name, capital } = feature.properties
+        if (!capital && !localCities.has(name) && zoom < 8) continue
+        const [lon, lat] = feature.geometry.coordinates
+        if (!bounds.contains([lat, lon])) continue
+        addLabel(group, feature.geometry.coordinates as [number, number], name, capital ? 'carto-city carto-capital' : 'carto-city')
       }
     }
     return () => { group.remove() }
-  }, [geometry, colors, scope, country, isCzech, districts, osm, zoom, locale, destination])
+  }, [geometry, scope, country, isCzech, osm, zoom, locale, destination, viewport])
 
-  const pins = useMemo(() => geometry ? pinData(geometry, events, alerts, destination ? 'WORLD' : scope,
+  const availablePins = useMemo(() => geometry ? pinData(geometry, events, alerts, destination ? 'WORLD' : scope,
     now, warningLayer, reportLayer, regional && isCzech) : [],
     [geometry, events, alerts, scope, now, warningLayer, reportLayer, regional, isCzech, destination])
+  const pins = useMemo(() => period ? availablePins.filter(pin =>
+    pin.alert || millis(publishedTime(pin.event)) >= now - period * 24 * hour) : availablePins,
+    [availablePins, now, period])
   const pinnedEvents = useMemo(() => [...new Map(pins.map(pin => [pin.event.event_id, pin.event])).values()], [pins])
+
+  const clusterEvents = pinnedEvents.filter(event => cluster.includes(event.event_id))
 
   useEffect(() => {
     const instance = map.current
@@ -288,7 +320,7 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
       alert.warning.district_ids.length ? alert.warning.district_ids : alert.warning.region_ids))
     const affected = [...geometry['czech-regions'].features, ...geometry['czech-districts'].features]
       .filter(feature => areaIds.has(feature.properties.id ?? ''))
-    if (affected.length) L.geoJSON({ type: 'FeatureCollection', features: affected } as MapData, { interactive: false, style: {
+    if (affected.length) L.geoJSON({ type: 'FeatureCollection', features: affected } as MapData, { interactive: false, pane: 'area-overlay', style: {
       fillColor: '#E3AD4F', fillOpacity: 0.18, color: '#BB914C', weight: 1.15, dashArray: '3 3',
     } }).addTo(group)
     const buckets = new Map<string, MapPin[]>()
@@ -315,7 +347,7 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
       marker.getElement()?.setAttribute('aria-label', marker.options.title ?? '')
       marker.on('click', () => {
         if (records.length === 1) selectEvent(records[0])
-        else setCluster(records)
+        else setCluster(records.map(event => event.event_id))
       })
     }
     return () => { group.remove() }
@@ -324,13 +356,13 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
   return <section className={'panel map-panel' + (full ? ' map-full' : '')}>
     <PanelHeading title={t('mapTitle')} icon={<MapIcon size={18} />} action={full
       ? !destination && <ScopeSelect value={scope} onChange={onScope} label={t('defaultMap')} />
-      : <a href={routeLink('map', mapLinkQuery ?? { scope })} className="icon-button panel-icon" aria-label={t('mapView')} title={t('mapView')}><ArrowUpRight size={19} /></a>} />
+      : <div className="map-preview-tools">
+          {period !== undefined && onPeriod && <PeriodSelect value={period} onChange={onPeriod} />}
+          <a href={routeLink('map', mapLinkQuery ?? { scope })} className="icon-button panel-icon" aria-label={t('mapView')} title={t('mapView')}><ArrowUpRight size={19} /></a>
+        </div>} />
     <div className={'map-frame' + (osm && preferences.theme === 'dark' ? ' map-tiles-dark' : '') + (onPick ? ' map-selecting' : '')}>
       <div className="interactive-map" ref={element} role="region" aria-label={t('mapTitle')} />
       <div className="map-grid" aria-hidden="true" />
-      {mapFailed && <div className="map-overlay"><Empty action={<button className="button" onClick={() => setRetry(value => value + 1)}>{t('retry')}</button>}>
-        {text('Mapová data nejsou dostupná.', 'Map data are unavailable.')}
-      </Empty></div>}
       <div className="map-toolbar">
         <button type="button" className="map-button layer-button" onClick={() => setLayersOpen(value => !value)}
           aria-label={t('mapLayers')} aria-expanded={layersOpen}><Layers size={17} /><span>{t('mapLayers')}</span></button>
@@ -354,9 +386,9 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
         <a href="https://ags.cuzk.gov.cz/arcgis/rest/services/RUIAN/MapServer" target="_blank" rel="noreferrer">© ČÚZK</a>
         <a href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noreferrer">Natural Earth</a>
       </div>
-      {cluster.length > 0 && <div className="map-cluster-menu">
+      {clusterEvents.length > 0 && <div className="map-cluster-menu">
         <button type="button" className="text-link" onClick={() => setCluster([])}>{t('close')}</button>
-        <ul>{cluster.map(event => <li key={event.event_id}><button type="button" onClick={() => selectEvent(event)}>{event.title}</button></li>)}</ul>
+        <ul>{clusterEvents.map(event => <li key={event.event_id}><button type="button" onClick={() => selectEvent(event)}>{event.title}</button></li>)}</ul>
       </div>}
     </div>
     <div className="map-legend">
@@ -365,8 +397,18 @@ export function MapPanel({ events, alerts, scope, country, onScope, configuratio
       {reportLayer && <span><i className="legend-event" />{t('recorded')}</span>}
       {radiationEnabled && <span><i className="legend-radiation" />{t('radiation')}</span>}
     </div>
-    {geometry && pins.length === 0 && (warningLayer || reportLayer) && <p className="rad-map-caption">
-      {text('V tomto výběru nejsou události s doloženou polohou.', 'There are no records with a documented location in this selection.')}
+    {geometry?.partial && <p className="rad-map-caption" role="status">
+      {text('Některé mapové vrstvy se nepodařilo načíst. Výsledky mohou být neúplné.',
+        'Some map layers could not be loaded. Results may be incomplete.')} {' '}
+      <button type="button" className="text-link" onClick={() => setRetry(value => value + 1)}>{t('retry')}</button>
+    </p>}
+    {geometry && !geometry.partial && pins.length === 0 && (warningLayer || reportLayer) && <p className="rad-map-caption">
+      {availablePins.length > 0 && onPeriod
+        ? <>{text('Pro vybrané období nemáme události s polohou.', 'No mapped reports for this period.')} {' '}
+            <button type="button" className="text-link" onClick={() => onPeriod(0)}>
+              {text('Zobrazit starší události', 'Show older events')} ({availablePins.length})
+            </button></>
+        : text('V tomto výběru nejsou události s doloženou polohou.', 'There are no records with a documented location in this selection.')}
     </p>}
     {full && <details className="map-accessible"><summary>{t('listAlternative')} ({pinnedEvents.length})</summary>
       <p>{t('mapNoPosition')}</p>

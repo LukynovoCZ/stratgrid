@@ -38,6 +38,10 @@ export function EventDetail({ event, data, onClose }: { event: EventRecord; data
     <h3>{t('evidence')}</h3>
     <p>{event.verification_reason}</p>
     <p className="muted">{text('Nezávislé původy', 'Independent origins')}: {event.independent_source_count}</p>
+    {event.sources.some(article => article.source_id === 'hzs' && article.url.startsWith('https://hzscr.gov.cz/')) &&
+      <p className="muted">{text('Původní články mohou být nedostupné. ', 'The original articles may be unavailable. ')}
+        <SourceLink href="https://hzscr.cz/">{text('Dočasný web HZS ČR', 'Temporary Fire Rescue Service website')}</SourceLink>
+      </p>}
     <ul className="citation-list">{event.sources.map(article => <li key={article.article_id}>
       <SourceLink href={article.url}>{data.sources.find(source => source.id === article.source_id)?.short_name ?? t('original')} · {article.title}</SourceLink>
       {article.attribution && <span>{article.attribution}</span>}

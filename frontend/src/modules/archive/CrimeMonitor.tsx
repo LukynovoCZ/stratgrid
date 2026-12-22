@@ -28,7 +28,7 @@ export function CrimeMonitor({ data, params }: { data: Dataset; params: URLSearc
     (area === 'EU' || source.coverage.includes(area)))
   const matches = data.events.filter(event => event.category === 'violent-crime' && scopeIncludes(area, event.country) &&
     (!type || event.subcategory === type) && (!origin || event.sources.some(article => sourceTypes.get(article.source_id) === origin)) &&
-    (!period || millis(publishedTime(event)) >= now - period * 24 * hour))
+    (!period || (millis(publishedTime(event)) >= now - period * 24 * hour && millis(publishedTime(event)) <= now)))
 
   return <>
     <PageHeading title={t('violentCrime')} description={text(
@@ -41,7 +41,7 @@ export function CrimeMonitor({ data, params }: { data: Dataset; params: URLSearc
           {t(scopeLabels[code])}
         </button>)}
       </div>
-      <div className="filter-controls">
+      <div className="filter-controls" onChange={() => setLimit(20)}>
         <select className="control" aria-label={text('Typ incidentu', 'Incident type')} value={type} onChange={event => setType(event.target.value)}>
           <option value="">{text('Všechny typy incidentů', 'All incident types')}</option>
           {types.map(([id, cs, en]) => <option key={id} value={id}>{text(cs, en)}</option>)}

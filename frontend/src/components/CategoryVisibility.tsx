@@ -4,8 +4,8 @@ import { CategoryIcon } from './Ui'
 import { routeLink } from '../hooks/useRoute'
 import type { Category, Scope } from '../types/data'
 
-export function CategoryVisibility({ categories, counts, scope }: {
-  categories: Category[]; counts?: ReadonlyMap<string, number>; scope?: Scope;
+export function CategoryVisibility({ categories, counts, scope, expanded }: {
+  categories: Category[]; counts?: ReadonlyMap<string, number>; scope?: Scope; expanded?: boolean;
 }) {
   const { preferences, update, locale, t, text } = useUi()
   const hidden = new Set(preferences.hiddenCategories)
@@ -29,12 +29,12 @@ export function CategoryVisibility({ categories, counts, scope }: {
           }} />
           <CategoryIcon category={category} size={15} /><span>{name}</span>
         </label>
-        {counts && scope && visible && <a className="category-visibility-count" href={routeLink('news', { scope, category: category.id })}
+        {counts && scope && visible && <a className="category-visibility-count" href={routeLink('news', { scope, category: category.id, period: '0', favorites: '1' })}
           aria-label={count + ' · ' + t('news') + ' · ' + name}>{count}</a>}
       </div>
     })}</div>
   </>
-  return counts ? list : <details className="category-visibility-menu">
+  return counts || expanded ? list : <details className="category-visibility-menu">
     <summary><ListFilter size={16} aria-hidden="true" />{text('Zobrazené kategorie', 'Visible categories')}
       {hiddenCount > 0 && <span className="pill">{text('Skryto', 'Hidden')} · {hiddenCount}</span>}</summary>
     {list}

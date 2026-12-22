@@ -50,6 +50,15 @@ New reports can join a single matching event when they share the category and a 
 The dashboard highlights a coverage surge when at least three different publishers contribute reports from different known origins first seen in that event's available evidence over the last 24 hours and the number of new origins is at least two greater and at least twice as high as in the previous 24 hours. An origin contributes once, using its earliest known publication time. Unknown origins and repeated agency or police content add no new origins. The measure describes recorded coverage and leaves event severity and verification independent. Curated violent-crime records use public summaries, coarse locations and direct citations. The monitor covers the selected set of reviewed reports.
 
 Briefings are assembled from event and source IDs with deterministic rules. The daily window starts at Prague midnight. The weekly briefing compares rolling seven-day windows. Trend charts count source publication times. Daily coverage entries show the latest recorded enabled and healthy connector counts alongside the applicable methodology version. Compare volumes with coverage and the collection-start timestamp. Historical values can be sparse after initial deployment or during outages. [Static API](docs/API.md)
+
+## Retention and coverage changes
+
+Methodology 1.1 replaces simple newest-first truncation. Each source contributes up to 60 observations per batch. Warning withdrawals and latest open warnings take priority over ordinary feed items. A partially retained warning feed stays marked stale until a complete refresh. A response indicating unchanged content preserves the previous completeness flag.
+
+The internal history holds up to 3,600 observations. The public snapshot holds up to 1,200 events. Both give priority to open and upcoming notices, then publications within 24 hours, then older records. Within each tier the first record from each publisher precedes its second, in publication order. A grouped event uses its first cited publisher for this purpose. Earlier warning revisions rank after current records so a cancelled version cannot be displaced by its older issue. The public list retains its chronological ordering.
+
+Coverage history records the latest methodology version for each collection day in Prague. A change in the mix of retained sources may change counts with no change in underlying risk. The archive cannot reconstruct records already lost to earlier limits.
+
 ## Ambient gamma dose rate
 
 Station observations preserve their reported statistic and timestamp and are published in separate radiation files. BfS and PAA report hourly means, MonRaS reports hourly maxima and STUK reports ten-minute means. Each station history uses a single statistic and retains its provider's validation flag when supplied.

@@ -59,7 +59,9 @@ export function Szs({ data }: { data: Dataset }) {
   const register = data.status.accreditation
   const holdersHeading = text('Držitelé akreditací', 'Accreditation holders')
   const archiveHeading = text('Hodnocené střelby – archiv', 'Assessed shooting events archive')
-  const freshRegister = register?.available && now - millis(register.last_checked_at) <= (accreditationIntervalDays * 24 + 6) * hour
+  const checkInterval = accreditationIntervalDays * 24 * hour
+  const nextCheck = register?.last_attempt_at ? millis(register.last_attempt_at) + checkInterval : null
+  const freshRegister = register?.available && now - millis(register.last_checked_at) <= checkInterval + 6 * hour
   const news = data.events.filter(event => event.category === 'state-reserves' || event.category === 'legislation')
   const today = pragueDay(new Date(now))
   const archive = accreditationHolders.flatMap(({ name, ico }) => {
@@ -90,7 +92,14 @@ export function Szs({ data }: { data: Dataset }) {
       <div>
         <p>{text(`Automatická kontrola oficiálního dokumentu Ministerstva vnitra jednou za ${accreditationIntervalDays} dní.`,
           `The official Ministry of the Interior document is checked automatically every ${accreditationIntervalDays} days.`)}</p>
-        {register?.last_checked_at && <p>{text('Naposledy ověřeno', 'Last checked')} · <EventTime value={register.last_checked_at} /></p>}
+        {register?.last_checked_at && <p>{text('Poslední úspěšná kontrola dokumentu', 'Last successful document check')} · <EventTime value={register.last_checked_at} /></p>}
+        {register?.last_attempt_at && !register.available && <p role="status">
+          {text('Poslední kontrola se nezdařila', 'The last check failed')} · <EventTime value={register.last_attempt_at} />.
+          {register.url && text(' Odkaz vede na poslední známou verzi PDF.', ' The link points to the last known PDF address.')}
+        </p>}
+        {nextCheck !== null && Number.isFinite(nextCheck) && <p>{nextCheck > now
+          ? <>{text('Další kontrola nejdříve', 'Next check no earlier than')} · <EventTime value={new Date(nextCheck).toISOString()} /></>
+          : text('Čeká se na další kontrolu při sběru dat.', 'A new check is due at the next collection.')}</p>}
         {register?.change_detected_at && <p>{text('Změna dokumentu zjištěna', 'Document change detected')} · <EventTime value={register.change_detected_at} /></p>}
         {!freshRegister && <p>{text('Aktuálnost seznamu ověř přímo u ministerstva.', 'Check the Ministry site for the latest register.')}</p>}
         <SourceLink href={ministry}>{text('Seznam na webu Ministerstva vnitra', 'Register on the Ministry website')}</SourceLink>

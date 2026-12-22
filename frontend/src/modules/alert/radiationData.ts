@@ -1,43 +1,77 @@
 import { useEffect, useState } from 'react'
+import { useUi } from '../../components/context'
 import { asset, hour, millis } from '../../services/data'
 import type { Locale, RadiationArea, RadiationHistory, RadiationStation } from '../../types/data'
 
-const isHistory = (data: unknown) => !!data && typeof data === 'object' && !Array.isArray(data)
+// Keep at most one validated payload per resource across page changes.
+const cache = new Map<string, { generation: string; records: unknown }>()
+const isRate = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0
+const isHistory = (data: unknown) => !!data && typeof data === 'object' && !Array.isArray(data) &&
+  Object.values(data).every(series => Array.isArray(series) && series.every(point =>
+    Array.isArray(point) && Number.isFinite(millis(point[0])) && isRate(point[1])))
+const isStations = (data: unknown) => Array.isArray(data) && data.every(row => row && typeof row.name === 'string' &&
+  typeof row.id === 'string' && /^[A-Z]{2}$/.test(row.country) && Number.isFinite(millis(row.measured_at)) &&
+  Array.isArray(row.geometry?.coordinates) && row.geometry.coordinates.length === 2 && row.geometry.coordinates.every(Number.isFinite) &&
+  isRate(row.dose_usv_h) && (row.baseline_usv_h === null || isRate(row.baseline_usv_h)) &&
+  (!row.statistic || Object.hasOwn(radiationStatistics, row.statistic)))
+const isDaily = (data: unknown) => Array.isArray(data) && data.every(row => row && Array.isArray(row.bounds) &&
+  row.bounds.length === 4 && row.bounds.every(Number.isFinite) && isRate(row.median_usv_h) && Number.isFinite(millis(row.measured_on)))
 
-function useReadings<T>(path: string, enabled: boolean, valid: (data: unknown) => boolean = Array.isArray) {
+function useReadings<T>(path: string, enabled: boolean, valid: (data: unknown) => boolean) {
+  const { generation } = useUi()
   const [records, setRecords] = useState<T>()
   const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     if (!enabled) return
+    const saved = cache.get(path)
+    if (saved && saved.generation === generation) {
+      setRecords(saved.records as T)
+      setFailed(false)
+      return
+    }
     const controller = new AbortController()
+    let retryTimer: number | undefined
+    let failures = 0
     const load = async () => {
       try {
-        const response = await fetch(asset('api/v1/' + path), { signal: controller.signal, cache: 'no-cache' })
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)])
+        const response = await fetch(asset('api/v1/' + path), { signal, cache: 'no-cache' })
         if (!response.ok) throw new Error('Radiation data unavailable')
         const data = await response.json()
         if (!valid(data)) throw new Error('Invalid radiation data')
         if (controller.signal.aborted) return
+        if (response.headers.has('X-Stratgrid-Offline')) {
+          setRecords(current => current ?? data)
+          throw new Error('Showing offline readings')
+        }
+        if (generation) cache.set(path, { generation, records: data })
         setRecords(data)
         setFailed(false)
       } catch {
-        if (!controller.signal.aborted) setFailed(true)
+        if (controller.signal.aborted) return
+        setFailed(true)
+        retryTimer = window.setTimeout(load, [15_000, 60_000, 300_000][Math.min(2, failures++)])
       }
     }
     void load()
-    const interval = window.setInterval(load, 300_000)
     return () => {
       controller.abort()
-      window.clearInterval(interval)
+      window.clearTimeout(retryTimer)
     }
-  }, [enabled, path, valid])
-  return { records, failed }
+  }, [enabled, path, valid, generation, attempt])
+  return { records, failed, retry: () => setAttempt(n => n + 1) }
 }
 
 export function useRadiation(enabled: boolean, includeDaily = false) {
-  const hourly = useReadings<RadiationStation[]>('radiation.json', enabled)
-  const daily = useReadings<RadiationArea[]>('radiation_daily.json', enabled && includeDaily)
-  return { stations: hourly.records, failed: hourly.failed, daily: daily.records, dailyFailed: daily.failed }
+  const hourly = useReadings<RadiationStation[]>('radiation.json', enabled, isStations)
+  const daily = useReadings<RadiationArea[]>('radiation_daily.json', enabled && includeDaily, isDaily)
+  const retry = () => {
+    if (hourly.failed) hourly.retry()
+    if (daily.failed) daily.retry()
+  }
+  return { stations: hourly.records, failed: hourly.failed, daily: daily.records, dailyFailed: daily.failed, retry }
 }
 
 export function useRadiationHistory() {

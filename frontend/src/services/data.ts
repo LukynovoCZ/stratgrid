@@ -15,15 +15,15 @@ export function httpsLink(raw: string): string {
   }
 }
 
-export async function fetchDataset(signal?: AbortSignal): Promise<Dataset> {
+export async function fetchDataset(signal?: AbortSignal): Promise<{ data: Dataset; offline: boolean }> {
   const response = await fetch(asset('api/v1/dashboard.json'), { signal, cache: 'no-cache' })
   if (!response.ok) throw new Error('Data snapshot unavailable')
   const data = await response.json()
-  if (data?.schema_version !== '1.0' || !data.status || !data.statistics ||
+  if (data?.schema_version !== '1.0' || !Number.isFinite(millis(data.status?.generated_at)) || !data.statistics ||
       !['events', 'alerts', 'briefing', 'categories', 'sources', 'regions'].every(key => Array.isArray(data[key]))) {
     throw new Error('Invalid data snapshot')
   }
-  return data
+  return { data, offline: response.headers.has('X-Stratgrid-Offline') }
 }
 
 export async function fetchConfiguration(signal?: AbortSignal): Promise<PublicConfiguration> {
@@ -36,9 +36,23 @@ export const millis = (value: string | null) => value ? Date.parse(value) : NaN
 const pragueCalendar = new Intl.DateTimeFormat('sv-SE', { timeZone })
 export const pragueDay = (value: string | Date) => pragueCalendar.format(new Date(value))
 
+const dateFormats = new Map<string, Intl.DateTimeFormat>()
+const regions = {
+  cs: new Intl.DisplayNames(['cs'], { type: 'region' }),
+  en: new Intl.DisplayNames(['en'], { type: 'region' }),
+}
+
 export function time(value: string | Date | null, locale: Locale, options: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' }) {
-  if (value === null || !Number.isFinite(new Date(value).valueOf())) return '—'
-  return new Intl.DateTimeFormat(locale === 'cs' ? 'cs-CZ' : 'en-GB', { ...options, timeZone }).format(new Date(value))
+  if (value === null) return '—'
+  const date = new Date(value)
+  if (!Number.isFinite(date.valueOf())) return '—'
+  const key = locale + JSON.stringify(options)
+  let format = dateFormats.get(key)
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale === 'cs' ? 'cs-CZ' : 'en-GB', { ...options, timeZone })
+    dateFormats.set(key, format)
+  }
+  return format.format(date)
 }
 
 export function number(value: number, locale: Locale) {
@@ -86,7 +100,7 @@ export function scopedEvents(data: Dataset, scope: Scope, preferences: Preferenc
 
 export function countryName(code: string | null, locale: Locale) {
   if (!code) return null
-  return new Intl.DisplayNames([locale], { type: 'region' }).of(code) ?? code
+  return regions[locale].of(code) ?? code
 }
 
 export function statusFresh(status: Dataset['status'] | undefined, now: number) {

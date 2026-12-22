@@ -1,46 +1,45 @@
-import { Search } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { UiProvider, useUi } from '../components/context'
-import { Modal } from '../components/Dialog'
 import { EventDetail } from '../components/EventDetail'
-import { NewsRows } from '../components/EventRows'
 import { Shell } from '../components/Shell'
 import { Empty, PageHeading } from '../components/Ui'
-import type { Route } from '../config/navigation'
+import { routes, type Route } from '../config/navigation'
 import { useDataset } from '../hooks/useDataset'
 import { usePreferences } from '../hooks/preferences'
-import { routeLink, useRoute } from '../hooks/useRoute'
-import { Alerts } from '../modules/alert/Alerts'
-import { RadiationPage } from '../modules/alert/Radiation'
-import { EventBrowser, useSearch } from '../modules/archive/EventBrowser'
-import { Trends } from '../modules/archive/Trends'
-import { CrimeMonitor } from '../modules/archive/CrimeMonitor'
-import { Brief } from '../modules/brief/Brief'
+import { useRoute } from '../hooks/useRoute'
 import { Dashboard } from '../modules/core/Dashboard'
-import { MapPage } from '../modules/map/MapPage'
-import { Methods } from '../modules/platform/Methods'
-import { Settings } from '../modules/platform/Settings'
-import { Sources } from '../modules/platform/Sources'
-import { Szs } from '../modules/platform/Szs'
 import type { Dataset, EventRecord, PublicConfiguration } from '../types/data'
 
-function SearchDialog({ data, onClose }: { data?: Dataset; onClose: () => void }) {
-  const { t, selectEvent } = useUi()
-  const [query, setQuery] = useState('')
-  const matches = useSearch(data?.events ?? [], query).slice(0, 7)
-  return <Modal title={t('searchEvents')} onClose={onClose}>
-    <form className="filter-search" onSubmit={event => {
-      event.preventDefault()
-      window.location.hash = routeLink('news', { q: query, scope: 'WORLD' })
-      onClose()
-    }}><Search size={18} />
-      <input autoFocus value={query} onChange={event => setQuery(event.target.value)} placeholder={t('searchPlaceholder')} aria-label={t('search')} />
-    </form>
-    {query.trim() && data && <div onClick={event => {
-      if ((event.target as HTMLElement).closest('button')) onClose()
-    }}><NewsRows events={matches} data={data} /></div>}
-    {query.trim() && <a className="text-link search-results-link" href={routeLink('news', { q: query, scope: 'WORLD' })} onClick={onClose}>{t('allNews')}</a>}
-  </Modal>
+const SearchDialog = lazy(() => import('../components/SearchDialog'))
+const Alerts = lazy(() => import('../modules/alert/Alerts').then(module => ({ default: module.Alerts })))
+const RadiationPage = lazy(() => import('../modules/alert/Radiation').then(module => ({ default: module.RadiationPage })))
+const EventBrowser = lazy(() => import('../modules/archive/EventBrowser').then(module => ({ default: module.EventBrowser })))
+const Trends = lazy(() => import('../modules/archive/Trends').then(module => ({ default: module.Trends })))
+const CrimeMonitor = lazy(() => import('../modules/archive/CrimeMonitor').then(module => ({ default: module.CrimeMonitor })))
+const Brief = lazy(() => import('../modules/brief/Brief').then(module => ({ default: module.Brief })))
+const MapPage = lazy(() => import('../modules/map/MapPage').then(module => ({ default: module.MapPage })))
+const Methods = lazy(() => import('../modules/platform/Methods').then(module => ({ default: module.Methods })))
+const Settings = lazy(() => import('../modules/platform/Settings').then(module => ({ default: module.Settings })))
+const Sources = lazy(() => import('../modules/platform/Sources').then(module => ({ default: module.Sources })))
+const Szs = lazy(() => import('../modules/platform/Szs').then(module => ({ default: module.Szs })))
+
+function LoadError() {
+  const { text } = useUi()
+  return <section className="panel"><Empty action={<button className="button" onClick={() => location.reload()}>
+    {text('Načíst stránku znovu', 'Reload page')}</button>}>
+    {text('Tuto část aplikace se nepodařilo načíst.', 'This section could not be loaded.')}
+  </Empty></section>
+}
+
+class SectionBoundary extends Component<{ children: ReactNode }> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  render() { return this.state.failed ? <LoadError /> : this.props.children }
+}
+
+function Loading() {
+  const { t } = useUi()
+  return <div role="status"><Empty>{t('loading')}</Empty></div>
 }
 
 function Page({ route, params, data, configuration, failed, refresh }: {
@@ -49,7 +48,7 @@ function Page({ route, params, data, configuration, failed, refresh }: {
   const { t } = useUi()
   if (route === 'methods') return <Methods />
   if (!data) {
-    return <><PageHeading title={t('dashboard')} />
+    return <><PageHeading title={t(routes.find(item => item.id === route)?.label ?? 'dashboard')} />
       <section className="panel"><Empty action={failed && <button type="button" className="button" onClick={refresh}>{t('retry')}</button>}>
         {failed ? t('dataUnavailable') : t('loading')}
       </Empty></section></>
@@ -77,7 +76,7 @@ function Page({ route, params, data, configuration, failed, refresh }: {
 
 export default function App() {
   const { route, params } = useRoute()
-  const { data, configuration, failed, refresh } = useDataset()
+  const { data, configuration, failed, refresh, checking, lastCheck } = useDataset()
   const { preferences, update, reset } = usePreferences()
   const [now, setNow] = useState(Date.now())
   const [showSearch, setShowSearch] = useState(false)
@@ -95,14 +94,22 @@ export default function App() {
     return () => { window.clearInterval(tick); window.removeEventListener('keydown', shortcut) }
   }, [])
   useEffect(() => {
+    setShowSearch(false)
+    selectEvent(undefined)
     window.scrollTo(0, 0)
     if (window.location.hash) document.getElementById('main')?.focus({ preventScroll: true })
   }, [routeKey])
-  return <UiProvider value={{ preferences, update, reset, now, selectEvent }}>
-    <Shell route={route} data={data} failed={failed} onSearch={() => setShowSearch(true)}>
-      <Page key={routeKey} route={route} params={params} data={data} configuration={configuration} failed={failed} refresh={refresh} />
+  return <UiProvider value={{ preferences, update, reset, now, selectEvent, generation: data?.status.generated_at }}>
+    <Shell route={route} data={data} failed={failed} checking={checking} lastCheck={lastCheck} onRefresh={refresh} onSearch={() => setShowSearch(true)}>
+      <SectionBoundary key={routeKey}>
+        <Suspense fallback={<Loading />}>
+          <Page route={route} params={params} data={data} configuration={configuration} failed={failed} refresh={refresh} />
+        </Suspense>
+      </SectionBoundary>
     </Shell>
-    {showSearch && <SearchDialog data={data} onClose={() => setShowSearch(false)} />}
+    {showSearch && <SectionBoundary><Suspense fallback={<Loading />}>
+      <SearchDialog data={data} onClose={() => setShowSearch(false)} />
+    </Suspense></SectionBoundary>}
     {selectedEvent && data && <EventDetail event={selectedEvent} data={data} onClose={() => selectEvent(undefined)} />}
   </UiProvider>
 }

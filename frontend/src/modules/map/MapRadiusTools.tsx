@@ -6,13 +6,29 @@ import { asset, countryName } from '../../services/data'
 import { radiusChoices, type MapDestination, type RadiusKm } from './nearby'
 
 type City = [name: string, country: string, latitude: number, longitude: number, population: number, aliases: string[]]
-let cityRequest: Promise<City[]> | undefined
+type CityIndex = Map<string, { city: City; names: string[] }[]>
+let cityRequest: Promise<CityIndex> | undefined
+
+function indexCities(cities: City[]) {
+  // Keep the source population order and index each alias once, even across map pages.
+  const index: CityIndex = new Map()
+  for (const city of cities) {
+    const names = [city[0], ...city[5]].map(normalized)
+    const entry = { city, names }
+    for (const key of new Set(names.map(name => name.slice(0, 2)))) {
+      const bucket = index.get(key)
+      if (bucket) bucket.push(entry)
+      else index.set(key, [entry])
+    }
+  }
+  return index
+}
 
 function getCities() {
-  cityRequest ??= fetch(asset('maps/destinations.json')).then(response => {
+  cityRequest ??= fetch(asset('maps/destinations.json'), { signal: AbortSignal.timeout(15_000) }).then(response => {
     if (!response.ok) throw new Error('Destination index unavailable')
     return response.json() as Promise<City[]>
-  }).catch(error => {
+  }).then(indexCities).catch(error => {
     cityRequest = undefined
     throw error
   })
@@ -27,9 +43,10 @@ export function MapRadiusTools({ destination, radiusKm, placing, onRadius, onPla
   destination?: MapDestination; radiusKm: RadiusKm; placing: boolean; onRadius: (radius: RadiusKm) => void
   onPlace: () => void; onDestination: (destination: MapDestination) => void; onClear: () => void
 }) {
-  const { locale, text } = useUi()
+  const { locale, text, t } = useUi()
   const [input, setInput] = useState('')
-  const [cities, setCities] = useState<City[]>()
+  const [cities, setCities] = useState<CityIndex>()
+  const [retry, setRetry] = useState(0)
   const [failed, setFailed] = useState(false)
   const [cityQuery, countryQuery] = input.split(',', 2).map(normalized)
   const searching = cityQuery.length >= 2
@@ -41,19 +58,20 @@ export function MapRadiusTools({ destination, radiusKm, placing, onRadius, onPla
     void getCities().then(result => { if (!cancelled) setCities(result) })
       .catch(() => { if (!cancelled) setFailed(true) })
     return () => { cancelled = true }
-  }, [searching, cities])
+  }, [searching, cities, retry])
 
   const matches = useMemo(() => {
     if (!cities || !searching) return []
     const exact: City[] = []
     const prefixes: City[] = []
-    for (const city of cities) {
-      const [name, code, , , , aliases] = city
-      const names = [name, ...aliases].map(normalized)
+    for (const { city, names } of cities.get(cityQuery.slice(0, 2)) ?? []) {
+      const code = city[1]
       if (!names.some(name => name.startsWith(cityQuery))) continue
       if (countryQuery && normalized(code) !== countryQuery && !normalized(countryName(code, locale) ?? '').startsWith(countryQuery)) continue
-      if (names.includes(cityQuery)) exact.push(city)
-      else if (prefixes.length < 6) prefixes.push(city)
+      if (names.includes(cityQuery)) {
+        exact.push(city)
+        if (exact.length === 6) break
+      } else if (prefixes.length < 6) prefixes.push(city)
     }
     return [...exact.map(city => ({ city, exact: true })), ...prefixes.map(city => ({ city, exact: false }))].slice(0, 6)
   }, [cities, searching, cityQuery, countryQuery, locale])
@@ -86,6 +104,7 @@ export function MapRadiusTools({ destination, radiusKm, placing, onRadius, onPla
           </ul> : <p role="status">{failed ? text('Seznam měst se nepodařilo načíst. Bod můžete vybrat na mapě.',
             'The city index could not be loaded. You can select a point on the map.') : cities ?
             text('Město v seznamu nebylo nalezeno.', 'No city in the index matches your search.') : text('Načítám města…', 'Loading cities…')}</p>}
+          {failed && <button type="button" className="text-link" onClick={() => setRetry(value => value + 1)}>{t('retry')}</button>}
           <div className="map-destination-credit"><SourceLink href="https://www.geonames.org/export/">GeoNames</SourceLink></div>
         </div>}
       </div>
@@ -95,7 +114,7 @@ export function MapRadiusTools({ destination, radiusKm, placing, onRadius, onPla
           {radiusChoices.map(radius => <option key={radius} value={radius}>{radius} km</option>)}
         </select>
       </label>
-      <button type="button" className="button map-place-pin" aria-pressed={placing} onClick={onPlace}>
+      <button type="button" className="button map-place-pin" aria-pressed={placing} onClick={() => { setInput(''); onPlace() }}>
         <MapPin size={16} aria-hidden="true" />{text('Zapíchnout špendlík', 'Drop a pin')}
       </button>
       {destination && <button type="button" className="button" onClick={onClear}>

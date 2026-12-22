@@ -1,7 +1,7 @@
 import { Database, Globe2, LayoutGrid, Palette, Settings2, Star } from 'lucide-react'
 import { useUi } from '../../components/context'
 import { PageHeading, PanelHeading, PeriodSelect, ScopeSelect, SeveritySelect } from '../../components/Ui'
-import { AreaSelects } from '../archive/EventBrowser'
+import { AreaSelects } from '../archive/AreaSelects'
 import type { DashboardModule, Dataset, Preferences } from '../../types/data'
 
 const moduleIds: DashboardModule[] = ['map', 'news', 'brief', 'trend', 'categories', 'changes']

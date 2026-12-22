@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Reduced initial transfer by loading dashboard data early, using regional borders and deferring search, charting and other routes. Added versioned offline assets and lightweight status checks.
+- Added quick category switches, map period selection, a source search and a filter for automated feeds needing attention. Kept previously loaded data visible during a failed update.
+- Aligned radiation filters across station values, regional summaries and markers. Added retries and reuse of validated data within a release.
+- Added inclusive Prague date filters to the archive, publisher search and consistent rolling comparisons around daylight saving changes.
+- Parallelized independent collectors with shared host pacing. Updated retention to preserve warnings and reports from smaller publishers. Marked limited coverage and versioned the methodology separately from the API.
+
 - Added civilian MonRaS stations in Czechia, Finnish STUK data, per-network summaries and a 24-hour station chart.
 - Centered radiation on Czechia by default, added cross-border location selection and kept older observations visible with their timestamps.
 - Placed documented German reports within federal states on the situation map and included those areas in pin searches.

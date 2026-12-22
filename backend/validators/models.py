@@ -266,6 +266,7 @@ class SourceMetrics(Model):
     not_modified: int = 0
     received: int = 0
     published: int = 0
+    archive_limited: bool = False
 
 
 class AccreditationStatus(Model):

@@ -55,9 +55,9 @@ export function LinkAction({ href, children }: { href: string; children: ReactNo
   return <a href={href} className="text-link">{children}<ArrowRight size={15} aria-hidden="true" /></a>
 }
 
-export function PageHeading({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
+export function PageHeading({ title, description, action }: { title: string; description?: ReactNode; action?: ReactNode }) {
   return <div className="page-heading">
-    <div><h1>{title}</h1>{description && <p>{description}</p>}</div>
+    <div><h1>{title}</h1>{typeof description === 'string' ? <p>{description}</p> : description}</div>
     {action && <div className="heading-action">{action}</div>}
   </div>
 }
@@ -139,7 +139,7 @@ export function eventKind(event: EventRecord, t: (key: 'official' | 'institution
 export function EventTime({ value, compact = false }: { value: string | null; compact?: boolean }) {
   const { locale, t, now } = useUi()
   if (!value) return <span>{t('unknown')}</span>
-  const sameDay = time(value, locale, { dateStyle: 'short' }) === time(new Date(now), locale, { dateStyle: 'short' })
+  const sameDay = compact && time(value, locale, { dateStyle: 'short' }) === time(new Date(now), locale, { dateStyle: 'short' })
   return <time dateTime={value}>{time(value, locale, compact
     ? sameDay ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short' }
     : undefined)}</time>

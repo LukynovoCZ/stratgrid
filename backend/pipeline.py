@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 import json
 import logging
@@ -6,7 +7,7 @@ from pathlib import Path
 from typing import cast
 
 import httpx
-from pydantic import TypeAdapter, ValidationError
+from pydantic import TypeAdapter
 
 from backend.collectors.accreditation import AccreditationCheck, refresh_accreditation
 from backend.collectors.http import CollectionError, CollectorClient
@@ -15,15 +16,18 @@ from backend.collectors.runner import SourceCache, collect, is_warning_source
 from backend.configuration import ROOT, load_configuration
 from backend.intelligence.briefings import PRAGUE, build_briefings, statistics
 from backend.processors.events import StoredObservation, assemble_events
-from backend.validators.models import CoveragePoint, Event, Model, Observation, PublicSource, RadiationArea, RadiationStation, Region, Snapshot, SourceMetrics, SourceState, Status, Utc
+from backend.processors.retention import active_or_recent, retain_events, retain_observations, retain_source
+from backend.validators.models import CoveragePoint, Event, Model, Observation, PublicSource, RadiationArea, RadiationStation, Region, Snapshot, Source, SourceMetrics, SourceState, Status, Utc
 
 LOGGER = logging.getLogger(__name__)
+SOURCE_ERRORS = (CollectionError, ValueError, LookupError, TypeError, OverflowError, httpx.InvalidURL)
 
 
 class State(Model):
     records: dict[str, StoredObservation] = {}
     sources: dict[str, SourceState] = {}
     cache: dict[str, SourceCache] = {}
+    partial_sources: list[str] = []
     events: dict[str, Event] = {}
     collection_started_at: Utc | None = None
     last_success_at: Utc | None = None
@@ -57,15 +61,26 @@ def remember(state: State, records: list[Observation], now: datetime) -> list[st
     return ids
 
 
-def supersede(state: State, source_id: str, records: list[Observation], cache: SourceCache, now: datetime) -> None:
-    active_keys = {record.event_key for record in records}
+def supersede(state: State, source_id: str, records: list[Observation], selected: list[Observation],
+              cache: SourceCache, now: datetime) -> None:
+    active_keys = {record.event_key for record in selected}
+    # A replacement beyond the source cap must still retire its older warning.
+    omitted = {}
+    for record in records:
+        stamp = record.source_updated_at or record.article.published_at
+        if stamp and record.event_key not in active_keys:
+            omitted[record.event_key] = max(stamp, omitted.get(record.event_key, stamp))
     references = set(cache.superseded_references)
     for stored in state.records.values():
         record = stored.record
         warning = record.warning
         if record.article.source_id != source_id or not warning or record.event_key in active_keys:
             continue
-        if not cache.complete_bulletin and warning.source_reference not in references:
+        replacement = omitted.get(record.event_key)
+        if replacement:
+            if replacement <= (record.source_updated_at or record.article.published_at or stored.first_seen):
+                continue
+        elif not cache.complete_bulletin and warning.source_reference not in references:
             continue
         if warning.state not in {"cancelled", "superseded"} and (not warning.valid_until or now < warning.valid_until):
             warning.state = "superseded"
@@ -89,6 +104,7 @@ def produce(
     metrics = SourceMetrics()
     public_sources = []
     source_ids = {source.id for source in sources}
+    partial_sources = set(state.partial_sources) & source_ids
     curated = root / "config/editorial.json"
     reviewed_urls: dict[str, str] = {}
     if curated.exists():
@@ -100,19 +116,40 @@ def produce(
         remember(state, eligible, now)
     with httpx.Client(timeout=settings.network.timeout_seconds, transport=transport) as http:
         client = CollectorClient(settings.network, http)
+
+        def due(source: Source) -> bool:
+            if not network or source.connector != "enabled":
+                return False
+            previous = state.sources.get(source.id)
+            target = timedelta(minutes=max(1, (source.update_target_minutes or settings.poll_target_minutes) - 3))
+            return force or not previous or not previous.last_attempt_at or now - previous.last_attempt_at >= target
+
+        def fetch_source(source: Source):
+            cache = state.cache.get(source.id, SourceCache())
+            started = clock()
+            try:
+                result = collect(source, client, cache, now, orp, iso_codes, root / "frontend/public/maps")
+            except SOURCE_ERRORS as error:
+                result = error
+            return started, clock(), result
+
+        # collect() makes a private copy of each cache. Finish all reads before
+        # mutating state, and always merge in registry order, not completion order.
+        pending = [source for source in sources if due(source)]
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            attempts = {source.id: attempt for source, attempt in zip(pending, pool.map(fetch_source, pending), strict=True)}
+
         for source in sources:
             state_info = state.sources.get(source.id, SourceState())
-            target = timedelta(minutes=max(1, (source.update_target_minutes or settings.poll_target_minutes) - 3))
-            due = state_info.last_attempt_at is None or now - state_info.last_attempt_at >= target
-            if network and source.connector == "enabled" and (force or due):
+            if source.id in attempts:
                 metrics.attempted += 1
-                attempted_at = clock()
+                attempted_at, received_at, result = attempts[source.id]
                 state_info.last_attempt_at = attempted_at
-                state.last_attempt_at = attempted_at
-                cache = state.cache.get(source.id, SourceCache())
+                state.last_attempt_at = max(state.last_attempt_at or attempted_at, attempted_at)
                 try:
-                    records, new_cache = collect(source, client, cache, now, orp, iso_codes, root / "frontend/public/maps")
-                    received_at = clock()
+                    if isinstance(result, Exception):
+                        raise result
+                    records, new_cache = result
                     if records is None:
                         metrics.not_modified += 1
                         for key in new_cache.article_ids:
@@ -136,9 +173,14 @@ def produce(
                             and (not record.article.published_at or record.article.published_at <= now + timedelta(minutes=5))
                         ]
                         observations.sort(key=lambda record: record.article.published_at or datetime.min.replace(tzinfo=UTC), reverse=True)
-                        if source.method == "cap-directory":
-                            supersede(state, source.id, observations, new_cache, received_at)
-                        new_cache.article_ids = remember(state, observations[:settings.max_source_items], received_at)
+                        selected = retain_source(observations, settings.max_source_items, received_at)
+                        if is_warning_source(source):
+                            supersede(state, source.id, observations, selected, new_cache, received_at)
+                        if len(selected) < len(observations):
+                            partial_sources.add(source.id)
+                        else:
+                            partial_sources.discard(source.id)
+                        new_cache.article_ids = remember(state, selected, received_at)
                         state_info.item_count = len(new_cache.article_ids)
                     state.cache[source.id] = new_cache
                     state_info.last_success_at = received_at
@@ -147,16 +189,18 @@ def produce(
                         state_info.data_updated_at = new_cache.last_document_at
                     if source.method == "roshydromet-daily":
                         state_info.data_date = new_cache.last_document_day
-                    state.last_success_at = received_at
-                    state.collection_started_at = state.collection_started_at or received_at
+                    state.last_success_at = max(state.last_success_at or received_at, received_at)
+                    state.collection_started_at = min(state.collection_started_at or received_at, received_at)
                     metrics.successful += 1
                     LOGGER.info("source=%s result=ok items=%d", source.id, state_info.item_count)
-                except (CollectionError, ValidationError, ValueError, KeyError, TypeError) as error:
-                    state_info.last_error_at = clock()
+                except SOURCE_ERRORS as error:
+                    state_info.last_error_at = received_at
                     state_info.last_error = str(error)[:120] if isinstance(error, CollectionError) else type(error).__name__
                     state_info.availability = "stale" if state_info.last_success_at else "error"
                     metrics.failed += 1
                     LOGGER.warning("source=%s result=unavailable reason=%s", source.id, state_info.last_error)
+            if is_warning_source(source) and source.id in partial_sources and state_info.availability == "healthy":
+                state_info.availability = "stale"
             if source.connector == "link_only":
                 state_info.availability = "link_only"
             if source.connector == "enabled" and state_info.last_success_at and (
@@ -184,23 +228,21 @@ def produce(
 
     now = clock()
     threshold = now - timedelta(days=settings.archive_days * 2)
-    active_or_recent = []
+    state.partial_sources = sorted(partial_sources)
+    eligible_records = []
     for item in state.records.values():
         article = item.record.article
         if reviewed_urls.get(str(article.url), article.article_id) != article.article_id:
             continue
-        warning = item.record.warning
-        relevant_at = item.record.article.published_at or item.first_seen
-        warning_in_progress = warning and warning.state in {"issued", "updated"} and (
-            warning.valid_until is None or warning.valid_until >= now
-        )
-        if item.record.article.source_id in source_ids and (relevant_at >= threshold or warning_in_progress):
-            active_or_recent.append(item)
-    active_or_recent.sort(key=lambda item: item.record.article.published_at or item.first_seen, reverse=True)
-    active_or_recent = active_or_recent[:settings.max_events * 3]
-    state.records = {item.record.article.article_id: item for item in active_or_recent}
-    events, alerts = assemble_events(active_or_recent, categories, state.events, now)
-    events = events[:settings.max_events]
+        if article.source_id in source_ids:
+            eligible_records.append(item)
+    recent = active_or_recent(eligible_records, threshold, now)
+    recent.sort(key=lambda item: item.record.article.published_at or item.first_seen, reverse=True)
+    retained = retain_observations(recent, settings.max_events * 3, now)
+    state.records = {item.record.article.article_id: item for item in retained}
+    events, alerts = assemble_events(retained, categories, state.events, now)
+    metrics.archive_limited = bool(partial_sources) or len(retained) < len(recent) or len(events) > settings.max_events
+    events = retain_events(events, alerts, settings.max_events, now)
     state.events = {event.event_id: event for event in events}
     alerts = [alert for alert in alerts if alert.event_id in state.events]
     metrics.published = len(events)
@@ -219,7 +261,7 @@ def produce(
         day = state.last_attempt_at.astimezone(PRAGUE).date().isoformat()
         state.coverage[day] = CoveragePoint(date=day, last_attempt_at=state.last_attempt_at,
                                             enabled=status.active_connectors, healthy=status.healthy_connectors,
-                                            methodology_version=settings.schema_version)
+                                            methodology_version=settings.methodology_version)
     state.coverage = {day: point for day, point in sorted(state.coverage.items()) if point.last_attempt_at >= threshold}
     stations = [history for _, history in sorted(state.radiation.items()) if history.latest.source_id in source_ids]
     return Snapshot(

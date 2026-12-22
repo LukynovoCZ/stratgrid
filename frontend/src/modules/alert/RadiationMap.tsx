@@ -1,15 +1,16 @@
 import L, { type LatLngBoundsExpression, type Map as LeafletMap } from 'leaflet'
 import { Crosshair, Layers, Minus, Plus } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useUi } from '../../components/context'
 import { Empty, EventTime, PanelHeading, SourceLink } from '../../components/Ui'
-import { countryName, europeanCountries, httpsLink, millis, time } from '../../services/data'
+import { countryName, httpsLink, millis, time } from '../../services/data'
 import type { DataSource, RadiationArea, RadiationStation } from '../../types/data'
-import { getCountriesGeometry, type MapData } from '../map/mapData'
+import { centralBounds, getCountriesGeometry, type MapData } from '../map/mapData'
 import { MapRadiusTools } from '../map/MapRadiusTools'
-import { pointDistance, type MapDestination, type RadiusKm } from '../map/nearby'
+import type { MapDestination, RadiusKm } from '../map/nearby'
 import { gammaRate, median, nanoRate, radiationFresh, radiationStatistics, radiationSummary } from './radiationData'
 import 'leaflet/dist/leaflet.css'
+import './radiation.css'
 
 const views = {
   czechia: { bounds: [[48.4, 11.9], [51.2, 19.1]] as LatLngBoundsExpression, labels: ['Česko', 'Czechia'] as const },
@@ -63,7 +64,7 @@ function groupStations(map: LeafletMap, stations: RadiationStation[], fresh: Set
     const [lon, lat] = station.geometry.coordinates
     if (!bounds.contains([lat, lon])) continue
     const point = map.project([lat, lon])
-    const key = zoom >= 7 ? station.id : `${station.source_id}:${fresh.has(station.id)}:${Math.floor(point.x / 34)}:${Math.floor(point.y / 30)}`
+    const key = zoom >= 8 ? station.id : `${station.source_id}:${fresh.has(station.id)}:${Math.floor(point.x / 34)}:${Math.floor(point.y / 30)}`
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key)!.push(station)
   }
@@ -107,8 +108,12 @@ function AreaReadings({ stations, daily, sources }: {
   </div>
 }
 
-export function RadiationMap({ stations, daily, sources, failed, dailyFailed, onSelectStation }: {
-  stations?: RadiationStation[]; daily?: RadiationArea[]; sources: DataSource[]; failed: boolean; dailyFailed: boolean;
+export function RadiationMap({ stations, daily, sources, failed, dailyFailed, retry, onSelectStation,
+  destination, setDestination, radiusKm, setRadiusKm, olderVisible, setOlderVisible }: {
+  destination?: MapDestination; setDestination: (destination?: MapDestination) => void
+  radiusKm: RadiusKm; setRadiusKm: (radius: RadiusKm) => void
+  olderVisible: boolean; setOlderVisible: (visible: boolean) => void
+  stations?: RadiationStation[]; daily?: RadiationArea[]; sources: DataSource[]; failed: boolean; dailyFailed: boolean; retry: () => void;
   onSelectStation: (id: string) => void;
 }) {
   const { locale, now, preferences, t, text } = useUi()
@@ -116,37 +121,42 @@ export function RadiationMap({ stations, daily, sources, failed, dailyFailed, on
   const [map, setMap] = useState<LeafletMap>()
   const [geometry, setGeometry] = useState<MapData>()
   const [mapFailed, setMapFailed] = useState(false)
+  const [mapAttempt, setMapAttempt] = useState(0)
   const [view, setView] = useState<View>('czechia')
-  const [destination, setDestination] = useState<MapDestination>()
-  const [radiusKm, setRadiusKm] = useState<RadiusKm>(150)
   const [placing, setPlacing] = useState(false)
   const [mode, setMode] = useState<Mode>('values')
   const [dailyVisible, setDailyVisible] = useState(true)
-  const [olderVisible, setOlderVisible] = useState(true)
   const [viewport, setViewport] = useState(0)
   const title = text('Radiační mapa Evropy a Ruska', 'Radiation map of Europe and Russia')
   const dark = preferences.theme === 'dark'
-  const freshnessKey = stations?.filter(row => radiationFresh(row, now)).map(row => row.id).join(',')
+  const freshnessKey = useMemo(() => stations?.map(row => radiationFresh(row, now) ? '1' : '0').join(''), [stations, now])
+  const central = !map?.getZoom() || L.latLngBounds(centralBounds).contains(map.getBounds())
 
   useEffect(() => {
     let active = true
-    void getCountriesGeometry().then(data => { if (active) setGeometry(data) })
+    setMapFailed(false)
+    void getCountriesGeometry(central).then(data => { if (active) setGeometry(data) })
       .catch(() => { if (active) setMapFailed(true) })
     return () => { active = false }
-  }, [])
+  }, [central, mapAttempt])
 
   useEffect(() => {
     if (!mapElement.current) return
     const instance = L.map(mapElement.current, {
-      scrollWheelZoom: false, zoomControl: false, attributionControl: false,
+      trackResize: false, scrollWheelZoom: false, zoomControl: false, attributionControl: false,
       minZoom: 2, maxZoom: 11, zoomSnap: 0.25, maxBounds: [[-83, -180], [85, 180]],
     })
     instance.createPane('rad-daily-cells').style.zIndex = '420'
     instance.createPane('rad-country-labels').style.zIndex = '430'
     instance.getPane('rad-country-labels')!.style.pointerEvents = 'none'
-    const change = () => setViewport(value => value + 1)
-    instance.on('moveend', change)
-    const resize = new ResizeObserver(() => instance.invalidateSize({ pan: false }))
+    // Leaflet pans to reveal popups at the edge. Rebuilding the marker layer on that pan closes the popup.
+    let revealingPopup = false
+    instance.on('autopanstart', () => { revealingPopup = true })
+    instance.on('moveend', () => {
+      if (!revealingPopup) setViewport(value => value + 1)
+      revealingPopup = false
+    })
+    const resize = new ResizeObserver(() => instance.invalidateSize({ animate: false }))
     resize.observe(mapElement.current)
     setMap(instance)
     return () => { resize.disconnect(); instance.remove() }
@@ -167,7 +177,7 @@ export function RadiationMap({ stations, daily, sources, failed, dailyFailed, on
 
   useEffect(() => {
     if (!map || !destination) return
-    const ring = L.circle(destination.coordinates, { radius: radiusKm * 1000, interactive: false,
+    const ring = L.circle(destination.coordinates, { radius: radiusKm * 1000, pane: 'rad-daily-cells', interactive: false,
       color: dark ? '#85d8ed' : '#067087', fillOpacity: 0.06, weight: 2, className: 'map-radius-circle' }).addTo(map)
     const mark = L.marker(destination.coordinates, { interactive: false, keyboard: false, zIndexOffset: 2000,
       icon: L.divIcon({ className: 'map-destination-icon', iconAnchor: [10, 23], iconSize: [20, 23] }) }).addTo(map)
@@ -210,7 +220,7 @@ export function RadiationMap({ stations, daily, sources, failed, dailyFailed, on
 
   useEffect(() => {
     if (!map) return
-    const currentIds = new Set(freshnessKey?.split(','))
+    const currentIds = new Set(stations?.flatMap((station, i) => freshnessKey?.[i] === '1' ? [station.id] : []))
     const layer = L.layerGroup().addTo(map)
     const labelPositions: L.Point[] = []
     const bounds = map.getBounds().pad(0.06)
@@ -239,9 +249,9 @@ export function RadiationMap({ stations, daily, sources, failed, dailyFailed, on
       }
       return popup
     }
-    const visible = (stations ?? []).filter(row => europeanCountries.has(row.country) && row.country !== 'RU' &&
-      (olderVisible || currentIds.has(row.id)) && (!destination || pointDistance(destination.coordinates, row.geometry.coordinates) <= radiusKm))
-    visible.sort((left, right) => Number(currentIds.has(right.id)) - Number(currentIds.has(left.id)))
+    const priority = (row: RadiationStation) => (currentIds.has(row.id) ? 2 : 0) +
+      (mode === 'departure' && row.baseline_usv_h !== null ? 1 : 0)
+    const visible = (stations ?? []).toSorted((left, right) => priority(right) - priority(left))
     for (const rows of groupStations(map, visible, currentIds)) {
       const values = rows.flatMap(row => mode === 'values' ? [row.dose_usv_h] :
         row.baseline_usv_h === null ? [] : [row.dose_usv_h - row.baseline_usv_h])
@@ -252,21 +262,32 @@ export function RadiationMap({ stations, daily, sources, failed, dailyFailed, on
       const station = rows[0]
       const stale = !currentIds.has(station.id)
       const name = rows.length === 1 ? station.name : text('Stanice v okolí', 'Stations in area') + ' · ' + rows.length
-      const label = value === null ? text('Chybí pozadí', 'Background unavailable') : value + ' nSv/h'
-      const title = name + ' · ' + label + (stale ? ' · ' + text('Starší měření', 'Older reading') : '')
+      const label = value === null ? text('Chybí pozadí', 'Background unavailable') :
+        (mode === 'departure' ? text('Odchylka ', 'Departure ') + (value > 0 ? '+' : '') : '') + value + ' nSv/h'
+      const sample = rows.length > 1 && values.length ? text('Medián', 'Median') + ' (' + values.length + ') · ' : ''
+      const title = name + ' · ' + sample + label + (stale ? ' · ' + text('Starší měření', 'Older reading') : '')
       const [cs, en] = radiationStatistics[station.statistic ?? 'hourly-mean']
       readingMarker([latitude, longitude], value, title, { stale, review: !stale && rows.some(row => row.review) })
         .bindPopup(() => {
           const popup = sourcePopup(title + ' · ' + text(cs, en) + ' · ' + time(latest, locale),
             new Map(rows.map(row => [row.source_id, row.source_url])))
+          const button = document.createElement('button')
+          button.type = 'button'
+          button.className = 'text-link'
           if (rows.length === 1) {
-            const button = document.createElement('button')
-            button.type = 'button'
-            button.className = 'text-link'
             button.textContent = text('Zobrazit průběh za 24 h', 'Show 24-hour history')
             button.addEventListener('click', () => onSelectStation(station.id))
-            popup.append(document.createElement('br'), button)
+          } else {
+            button.textContent = text('Přiblížit stanice', 'Zoom to stations')
+            button.addEventListener('click', () => {
+              const bounds = L.latLngBounds(rows.map(row => {
+                const [lon, lat] = row.geometry.coordinates
+                return L.latLng(lat, lon)
+              }))
+              map.closePopup().fitBounds(bounds, { padding: [30, 30], animate: false })
+            })
           }
+          popup.append(document.createElement('br'), button)
           return popup
         })
     }
@@ -294,11 +315,11 @@ export function RadiationMap({ stations, daily, sources, failed, dailyFailed, on
 
   return <section className="panel map-panel radiation-map" aria-label={title}>
     <PanelHeading title={title} icon={<Layers size={18} />} />
-    <AreaReadings stations={stations ?? []} daily={daily ?? []} sources={sources} />
+    {!destination && <AreaReadings stations={stations ?? []} daily={daily ?? []} sources={sources} />}
     <div className="rad-map-controls">
       <div className="segmented" role="group" aria-label={text('Rozsah radiační mapy', 'Radiation map extent')}>
         {(Object.keys(views) as View[]).map(id => <button key={id} type="button" aria-pressed={!destination && view === id}
-          onClick={() => { setDestination(undefined); setPlacing(false); setView(id) }}>{text(views[id].labels[0], views[id].labels[1])}</button>)}
+          onClick={() => { if (!destination && view === id) fit(); chooseDestination(); setView(id) }}>{text(views[id].labels[0], views[id].labels[1])}</button>)}
       </div>
       <div className="segmented" role="group" aria-label={text('Veličina na mapě', 'Mapped quantity')}>
         <button type="button" aria-pressed={mode === 'values'} onClick={() => setMode('values')}>{text('Naměřené hodnoty', 'Observed values')}</button>
@@ -310,13 +331,20 @@ export function RadiationMap({ stations, daily, sources, failed, dailyFailed, on
         onChange={event => setOlderVisible(event.target.checked)} />{text('Zobrazit starší měření', 'Show older readings')}</label>
     </div>
     <details className="radiation-location">
-      <summary>{destination?.name ?? text('Najít lokalitu', 'Find a location')}</summary>
+      <summary>{destination ? (destination.name ?? text('Bod z mapy', 'Point on the map')) + ' · ' + radiusKm + ' km'
+        : text('Najít lokalitu', 'Find a location')}</summary>
       <MapRadiusTools destination={destination} radiusKm={radiusKm} placing={placing} onRadius={setRadiusKm}
         onPlace={() => setPlacing(value => !value)} onDestination={chooseDestination} onClear={() => chooseDestination()} />
     </details>
+    {stations && (destination || !stations.length) && <p className="rad-map-caption" role="status">
+      {destination ? text('Stanice v okolí špendlíku', 'Stations around the pin') : text('Stanice ve výběru', 'Selected stations')} · {stations.length}
+      {!stations.length && ' · ' + text('Chybějící údaje nevypovídají o úrovni záření.', 'Missing data do not indicate the level of radiation.')}
+    </p>}
     <div className={'map-frame rad-map-frame' + (placing ? ' map-selecting' : '')}>
       <div className="interactive-map" ref={mapElement} role="region" aria-label={text('Interaktivní radiační mapa', 'Interactive radiation map')} />
-      {mapFailed && <div className="map-overlay"><Empty>{text('Mapový podklad není dostupný.', 'The basemap is unavailable.')}</Empty></div>}
+      {mapFailed && <div className="map-overlay"><Empty action={
+        <button type="button" className="button" onClick={() => setMapAttempt(value => value + 1)}>{t('retry')}</button>
+      }>{text('Mapový podklad není dostupný.', 'The basemap is unavailable.')}</Empty></div>}
       <div className="map-zoom">
         <button type="button" className="map-button" aria-label={t('zoomIn')} onClick={() => map?.zoomIn()}><Plus size={17} /></button>
         <button type="button" className="map-button" aria-label={t('zoomOut')} onClick={() => map?.zoomOut()}><Minus size={17} /></button>
@@ -339,7 +367,7 @@ export function RadiationMap({ stations, daily, sources, failed, dailyFailed, on
     ) : text('Odchylka je rozdíl proti pozadí stejné stanice. Pomlčka označuje chybějící pozadí. Malé značky otevři pro detail.',
       'Departure compares the reading with the same station’s background. A dash means background is unavailable. Select small markers for details.')}</p>
     {(failed || dailyFailed) && <p className="rad-map-caption" role="status">{text('Některá měření se nepodařilo aktualizovat.',
-      'Some readings could not be refreshed.')}</p>}
+      'Some readings could not be refreshed.')} <button type="button" className="text-link" onClick={retry}>{t('retry')}</button></p>}
     {!stations && !failed && <p className="rad-map-caption" role="status">{t('loading')}</p>}
     <p className="rad-map-caption"><SourceLink href="https://remap.jrc.ec.europa.eu/">
       {text('Další evropské sítě · EURDEP', 'More European networks · EURDEP')}

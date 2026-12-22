@@ -230,6 +230,16 @@ def repair_polygons(items, *, simplify=None):
         return features(output.read_bytes())
 
 
+def central_countries(maps):
+    """Clip the overview basemap. Keep these bounds aligned with mapData.ts."""
+    with TemporaryDirectory(prefix="stratgrid-central-") as directory:
+        output = Path(directory) / "central-europe.geojson"
+        subprocess.run(["ogr2ogr", "-f", "GeoJSON", "-clipsrc", "-15", "34", "40", "66",
+                        "-lco", "COORDINATE_PRECISION=4", "-lco", "RFC7946=YES",
+                        str(output), str(maps / "countries.geojson")], check=True)
+        return features(output.read_bytes())
+
+
 def german_regions(cache):
     items = natural_earth("ne_10m_admin_1_states_provinces", cache, max_bytes=48_000_000)
     states = [geographic_feature(item["geometry"], id=item["properties"]["iso_3166_2"],
@@ -264,6 +274,7 @@ def main():
     ne_meta = {"source": NE_URL, "license": "Public domain"}
     countries = list(map(country_feature, natural_earth("ne_50m_admin_0_countries", cache)))
     write_map(maps, "countries", countries, **ne_meta)
+    write_map(maps, "central-europe", central_countries(maps), **ne_meta)
     write_map(maps, "german-regions", german_regions(cache), **ne_meta)
     country_catalog = [item["properties"] for item in countries if item["properties"]["code"]]
     write_json(data / "countries.json", sorted(country_catalog, key=lambda item: item["code"]))

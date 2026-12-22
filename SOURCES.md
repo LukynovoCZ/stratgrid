@@ -26,6 +26,8 @@ On 1 December 2026 an unconditional request with `Cache-Control: no-cache` for t
 
 The upstream NDIC DATEX II service is listed as free under contract and delivers records on occurrence to subscribers. It requires a separate integration and agreement with the data provider. [DATEX II distribution](https://datex2.naps.inqms.tamtamresearch.com/naps-browser/nap/registr.dopravniinfo.cz/catalogue-record/cz-ndic_d2-common/) · [ŘSD subscription registry](https://mobilitydata.rsd.cz/)
 
+The HZS entry points to [the temporary official service](https://hzscr.cz/) during the main website outage. Historical citations keep their original permalinks. A reference to the temporary home page does not verify a missing historical article.
+
 The registry includes reviewed Czech HZS links and named official and media candidates. The verified ČT24 and iROZHLAS feeds stay link-only pending downstream permission. Public HZS and Police reporting can be linked and summarized through reviewed entries. MZV currently lists no feeds in its main RSS index. e-Sbírka requires registration for REST. [ČT RSS](https://www.ceskatelevize.cz/vse-o-ct/ct-online/rss/), [iROZHLAS terms](https://www.irozhlas.cz/podminky-pouziti), [MZV RSS](https://mzv.gov.cz/jnp/cz/rss.html), [e-Sbírka REST](https://e-sbirka.gov.cz/restful-api)
 
 ## Digital government and municipal notices

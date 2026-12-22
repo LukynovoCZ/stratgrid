@@ -9,5 +9,10 @@ import './styles.css'
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => { void navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => undefined) })
+  // Let the first screen load before warming offline routes and world geography.
+  window.addEventListener('load', () => {
+    const register = () => { void navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => undefined) }
+    if (navigator.serviceWorker.controller) register()
+    else window.setTimeout(register, 4_000)
+  })
 }

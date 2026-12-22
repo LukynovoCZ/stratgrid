@@ -7,7 +7,7 @@ import { gammaRate, nanoRate, radiationStatistics, useRadiationHistory } from '.
 
 export function RadiationTrend({ station }: { station: RadiationStation }) {
   const { locale, t, text } = useUi()
-  const { records, failed } = useRadiationHistory()
+  const { records, failed, retry } = useRadiationHistory()
   const finish = millis(station.measured_at)
   const start = finish - 24 * hour
   const saved = records?.[station.id] ?? []
@@ -27,7 +27,7 @@ export function RadiationTrend({ station }: { station: RadiationStation }) {
   return <section aria-label={label}>
     <h3>{label}</h3>
     <p>{text(cs, en)} · {text('do měření', 'ending at')} <EventTime value={station.measured_at} /> · nSv/h</p>
-    {failed && <p role="status">{text('Historii se nepodařilo načíst.', 'The history could not be loaded.')}</p>}
+    {failed && <p role="status">{text('Historii se nepodařilo načíst.', 'The history could not be loaded.')} <button type="button" className="text-link" onClick={retry}>{t('retry')}</button></p>}
     {!records && !failed && <Empty>{t('loading')}</Empty>}
     {records && readings.length === 1 && <p>{text('Pro toto období je dostupný jeden odečet.', 'One observation is available for this period.')}</p>}
     <div aria-hidden="true">

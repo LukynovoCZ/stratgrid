@@ -170,7 +170,7 @@ export interface DataStatus {
   healthy_warning_connectors: number
   timezone: 'Europe/Prague'
   risk_assessment: 'UNKNOWN'
-  metrics: { attempted: number; successful: number; failed: number; not_modified: number; received: number; published: number }
+  metrics: { attempted: number; successful: number; failed: number; not_modified: number; received: number; published: number; archive_limited?: boolean }
   accreditation?: {
     url: string | null
     last_attempt_at: string | null

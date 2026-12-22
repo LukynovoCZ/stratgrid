@@ -1,4 +1,4 @@
-import { Activity, Command, Database, Menu, Moon, Search, Sun } from 'lucide-react'
+import { Activity, Database, Menu, Moon, RefreshCw, Search, Sun } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { navigation, routes, type Route } from '../config/navigation'
 import { routeLink } from '../hooks/useRoute'
@@ -7,25 +7,43 @@ import type { Dataset } from '../types/data'
 import { useUi } from './context'
 import { Modal } from './Dialog'
 
-export function Shell({ children, route, data, failed, onSearch }: {
+const clockZone = new Intl.DateTimeFormat('en', { timeZone: 'Europe/Prague', timeZoneName: 'short' })
+
+function Clock({ compact = false }: { compact?: boolean }) {
+  const { locale } = useUi()
+  const [stamp, setStamp] = useState(Date.now)
+  useEffect(() => {
+    const interval = window.setInterval(() => setStamp(Date.now()), 1000)
+    return () => window.clearInterval(interval)
+  }, [])
+  const current = new Date(stamp)
+  const day = time(current, locale, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })
+  const clock = time(current, locale, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+  const zone = clockZone.formatToParts(current).find(part => part.type === 'timeZoneName')?.value
+    ?.replace('GMT+1', 'CET').replace('GMT+2', 'CEST')
+  return compact ? <time dateTime={current.toISOString()} title={day}>{clock.slice(0, 5)} {zone}</time>
+    : <div className="clock"><span>{day}</span><time dateTime={current.toISOString()}>{clock} <small>{zone}</small></time></div>
+}
+
+export function Shell({ children, route, data, failed, checking, lastCheck, onRefresh, onSearch }: {
+  checking: boolean; lastCheck?: number; onRefresh: () => void;
   children: ReactNode; route: Route; data?: Dataset; failed: boolean; onSearch: () => void;
 }) {
   const { preferences, update, locale, text, t, now } = useUi()
   const [mobileMenu, setMobileMenu] = useState(false)
   const descriptor = routes.find(item => item.id === route)
-  const [clockTime, setClockTime] = useState(Date.now())
-  useEffect(() => {
-    const interval = window.setInterval(() => setClockTime(Date.now()), 1000)
-    return () => window.clearInterval(interval)
-  }, [])
-  const current = new Date(clockTime)
-  const day = time(current, locale, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })
-  const clock = time(current, locale, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
-  const zone = new Intl.DateTimeFormat('en', { timeZone: 'Europe/Prague', timeZoneName: 'short' }).formatToParts(current)
-    .find(part => part.type === 'timeZoneName')?.value
+  const { status: snapshot } = data ?? {}
+  const last = snapshot?.last_successful_update ?? null
+  const age = last ? Math.max(0, Math.floor((now - Date.parse(last)) / 60_000)) : 0
+  const ageLabel = age < 60 ? text('před ' + age + ' min', age + ' min ago')
+    : age < 1440 ? text('před ' + Math.floor(age / 60) + ' h', Math.floor(age / 60) + ' h ago')
+    : time(last, locale, { day: 'numeric', month: 'short' })
+  const checked = lastCheck && now - lastCheck < 30_000 && !failed
+  const refreshLabel = text('Zkontrolovat aktualizace', 'Check for updates')
+  const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'
   const fresh = statusFresh(data?.status, now) && !failed
   const full = fresh && data?.status.healthy_connectors === data?.status.active_connectors
-  const status = !data?.status.last_successful_update ? t('dataUnavailable') : !fresh ? t('dataStale') : full ? t('dataOnline') : t('dataPartial')
+  const status = !data && !failed ? t('loading') : !last ? t('dataUnavailable') : !fresh ? t('dataStale') : full ? t('dataOnline') : t('dataPartial')
   const toggleTheme = () => update({ theme: preferences.theme === 'dark' ? 'light' : 'dark' })
 
   useEffect(() => {
@@ -48,6 +66,13 @@ export function Shell({ children, route, data, failed, onSearch }: {
     <span aria-hidden="true" />{status}
   </a>
 
+  const updated = <span className="last-updated" title={t('lastUpdate') + ' · ' + time(last, locale)}>
+    <Database size={13} aria-hidden="true" />
+    {t('updated')} <time dateTime={last ?? undefined}>
+      {last && !fresh ? ageLabel : time(last, locale, { hour: '2-digit', minute: '2-digit' })}
+    </time>
+  </span>
+
   return <div className="app-shell">
     <a className="skip-link" href="#main" onClick={event => { event.preventDefault(); document.getElementById('main')?.focus() }}>{t('skip')}</a>
     <aside className="sidebar">
@@ -62,20 +87,17 @@ export function Shell({ children, route, data, failed, onSearch }: {
         <div className="topbar-status">
           {statusPill}
           <span className="topbar-separator" aria-hidden="true" />
-          <span className="last-updated" title={t('lastUpdate')}>
-            <Database size={13} aria-hidden="true" />
-            {t('updated')} <time dateTime={data?.status.last_successful_update ?? undefined}>
-              {time(data?.status.last_successful_update ?? null, locale, { hour: '2-digit', minute: '2-digit' })}
-            </time>
-          </span>
+          {updated}
         </div>
         <div className="topbar-actions">
-          <div className="clock"><span>{day}</span><time dateTime={current.toISOString()}>{clock} <small>{zone?.replace('GMT+1', 'CET').replace('GMT+2', 'CEST')}</small></time></div>
+          <Clock />
+          <button type="button" className="icon-button refresh-button" aria-label={refreshLabel} title={refreshLabel}
+            disabled={checking || !data} onClick={onRefresh} aria-busy={checking}><RefreshCw size={16} aria-hidden="true" /></button>
           <div className="search-control">
             <button type="button" className="search-button" onClick={onSearch} aria-label={t('searchEvents')} aria-keyshortcuts="Control+K Meta+K">
               <Search size={17} aria-hidden="true" /><span>{t('search')}</span>
             </button>
-            <kbd aria-hidden="true"><Command size={11} /> K</kbd>
+            <kbd aria-hidden="true">{shortcut}</kbd>
           </div>
           <button type="button" className="icon-button theme-button" onClick={toggleTheme}
             aria-label={preferences.theme === 'dark' ? text('Přepnout na světlý režim', 'Switch to light mode') : text('Přepnout na tmavý režim', 'Switch to dark mode')}>
@@ -85,12 +107,16 @@ export function Shell({ children, route, data, failed, onSearch }: {
       </header>
       <div className="mobile-status">
         {statusPill}
-        <span className="last-updated">{t('updated')} <time dateTime={data?.status.last_successful_update ?? undefined}>
-          {time(data?.status.last_successful_update ?? null, locale, { hour: '2-digit', minute: '2-digit' })}
-        </time></span>
-        <time dateTime={current.toISOString()} title={day}>{clock.slice(0, 5)} {zone?.replace('GMT+1', 'CET').replace('GMT+2', 'CEST')}</time>
+        {updated}
+        <Clock compact />
       </div>
       <main id="main" className="main-content" tabIndex={-1}>
+        {failed && data && <div role="status" className="notice">{text(
+          'Aktualizace se nezdařila. Zobrazuji poslední uložená data z ',
+          'Refresh failed. Showing the saved snapshot from ')}{time(data.status.generated_at, locale)}.</div>}
+        <div className="refresh-result" role="status">
+          {checking ? t('loading') : checked ? text('Kontrola dokončena', 'Check complete') : ''}
+        </div>
         {children}
         <footer className="main-footer">
           <span>STRATGRID <span aria-hidden="true">·</span> {t('slogan')}</span><a href={routeLink('methods')}>{t('about')}</a>

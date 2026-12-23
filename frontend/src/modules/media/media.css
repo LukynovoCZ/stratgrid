@@ -38,3 +38,9 @@
   .media-controls .filter-controls .control { flex: 1 1 100%; }
   .media-records li { padding: 12px; }
 }
+.media-records li { grid-template-columns: auto minmax(0, 1fr) auto; gap: 9px; }
+.media-context { font-size: 13px; margin-top: 2px; color: var(--soft); line-height: 1.45; }
+.review-button { display: grid; place-items: center; width: 31px; height: 31px; border-radius: 50%; color: var(--muted); border: 1px solid var(--border-strong); }
+.review-button:hover { color: var(--accent); background: var(--accent-bg); border-color: var(--accent); }
+.media-read .review-button { color: var(--green); border-color: currentColor; background: color-mix(in srgb, var(--green) 8%, transparent); }
+.media-read .media-story { color: var(--muted); font-weight: 500; }

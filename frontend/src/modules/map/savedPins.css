@@ -1,0 +1,26 @@
+.pin-caption, .saved-pins, .saved-pins ul, .saved-pins li, .saved-pins button {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.pin-caption, .saved-pins, .saved-pins ul { flex-wrap: wrap; gap: 5px 10px; }
+.pin-caption { justify-content: space-between; margin-top: 6px; }
+.pin-caption .map-radius-hint { margin: 0; overflow-wrap: anywhere; }
+.pin-caption .text-link { min-height: 34px; }
+.saved-pins { margin-top: 10px; font-size: 12px; color: var(--muted); }
+.saved-pins ul { gap: 6px; }
+.saved-pins li { border: 1px solid var(--border); background: var(--card); border-radius: 7px; }
+.saved-pins button { gap: 8px; min-height: 34px; padding: 5px 9px; border-radius: 6px; text-align: left; }
+.saved-pins button:hover { background: var(--hover); }
+.saved-pins button[aria-current=true] { color: var(--accent-strong); background: var(--accent-bg); }
+.saved-pins button + button { border-left: 1px solid var(--border); border-radius: 0 6px 6px 0; }
+.saved-pins button + button:hover { color: var(--red); }
+.saved-pins strong { color: var(--accent); font-weight: 580; overflow-wrap: anywhere; }
+.saved-pins button span { white-space: nowrap; }
+.save-pin-form { display: grid; gap: 12px; font-size: 13px; color: var(--soft); }
+.save-pin-form label { display: grid; gap: 5px; min-width: 0; }
+.save-pin-form input { width: 100%; cursor: text; }
+.radiation-location > summary { max-width: 100%; overflow-wrap: anywhere; }
+.save-pin-form button { justify-self: end; }
+.save-pin-form button:disabled { opacity: .65; cursor: default; }
+.map-radius-tools .pin-notice { color: var(--amber); font-size: 12px; margin-top: 6px; }

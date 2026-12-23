@@ -1,10 +1,11 @@
-import { ExternalLink, Newspaper } from 'lucide-react'
+import { Check, ExternalLink, Newspaper } from 'lucide-react'
 import { useUi } from '../../components/context'
 import { CategoryIcon, EventTime, LinkAction, PanelHeading, SourceLink } from '../../components/Ui'
 import { routeLink } from '../../hooks/useRoute'
 import { countryName, hour, httpsLink, millis } from '../../services/data'
 import { sourceAvailability } from '../../services/sourceHealth'
 import type { DataSource, Dataset, MediaMention, Scope } from '../../types/data'
+import { useMediaReview } from './useMediaReview'
 import './media.css'
 
 export type MediaArea = 'CZ' | 'DE' | 'EU'
@@ -29,16 +30,23 @@ type MediaRow = { item: MediaMention; source: DataSource }
 
 export function MediaRows({ rows, data }: { rows: MediaRow[]; data: Dataset }) {
   const { text, locale, now } = useUi()
+  const { isReviewed, markReviewed, markUnread } = useMediaReview()
   return <ul className="media-records">{rows.map(({ item, source }) => {
+    const read = isReviewed(item)
+    const label = read ? text('Označit jako nepřečtené', 'Mark as unread') : text('Označit jako přečtené', 'Mark as read')
     const stale = sourceAvailability(source, data.status.stale_after_minutes, now) !== 'healthy'
     const category = data.categories.find(row => row.id === item.topics[0].category)
-    return <li key={item.id}>
+    return <li key={item.id} className={read ? 'media-read' : undefined}>
       <CategoryIcon category={category} size={16} />
       <div>
         <a href={httpsLink(item.url)} target="_blank" rel="noopener noreferrer" className="media-story">
           {item.topics.map(topic => topic.name[locale]).join(' · ')} <ExternalLink size={14} aria-hidden="true" />
           <span className="sr-only"> · {source.short_name} · {item.published_at}</span>
         </a>
+        {!!item.context?.length && <div className="media-context">
+          <span className="sr-only">{text('Výrazy v titulku', 'Headline keywords')} · </span>
+          {item.context.map(label => label[locale]).join(' · ')}
+        </div>}
         <div className="media-byline">
           <SourceLink href={source.homepage}>{source.short_name}</SourceLink>
           <EventTime value={item.published_at} />
@@ -48,6 +56,11 @@ export function MediaRows({ rows, data }: { rows: MediaRow[]; data: Dataset }) {
             {text('Ověřit aktuálnost', 'Check freshness')}</a>}
         </div>
       </div>
+      <button type="button" className="review-button" aria-pressed={read} title={label}
+        aria-label={label + ' · ' + source.short_name + ' · ' + item.published_at}
+        onClick={() => read ? markUnread(item) : markReviewed([item])}>
+        <Check size={16} aria-hidden="true" />
+      </button>
     </li>
   })}</ul>
 }

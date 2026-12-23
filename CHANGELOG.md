@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added separate category presets, on-demand radiation readings on the dashboard, German station summaries and cross-border saved places shared by both maps.
+- Added a linked European coverage table, headline context labels, shareable media filters and local per-edition read marks. Added separate deletion controls for browser data.
+
 - Added Czech, German and European media monitoring with eight publisher feeds and one police feed, source filters, original links and a separate unverified topic index.
 - Added direct checks for delayed data, missing measurements, warning coverage and source failures. The issue list remains reachable from the status indicator.
 

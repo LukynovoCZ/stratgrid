@@ -131,6 +131,16 @@ class MediaTopic(Model):
     name: Localized
 
 
+ContextText = Annotated[str, Field(strict=True, min_length=1, max_length=32, pattern=r"^\p{L}+(?:[ -]\p{L}+)*$")]
+
+
+class MediaContext(Localized):
+    """Short vocabulary entries assigned by the collector, with no free-form feed text."""
+
+    cs: ContextText
+    en: ContextText
+
+
 class MediaMention(Model):
     """A topic match with a direct citation, distinct from a confirmed incident."""
 
@@ -140,6 +150,7 @@ class MediaMention(Model):
     published_at: Utc
     topics: list[MediaTopic] = Field(min_length=1, max_length=4)
     countries: list[CountryCode] = Field(max_length=8)
+    context: list[MediaContext] = Field(default_factory=list, strict=True, max_length=3)
     verification_status: Literal["UNVERIFIED"] = "UNVERIFIED"
 
 

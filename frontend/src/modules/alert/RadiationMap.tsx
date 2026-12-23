@@ -17,6 +17,7 @@ import './radiation.css'
 
 const views = {
   czechia: { bounds: [[48.4, 11.9], [51.2, 19.1]] as LatLngBoundsExpression, labels: ['Česko', 'Czechia'] as const },
+  germany: { bounds: [[47.27, 5.86], [55.06, 15.04]] as LatLngBoundsExpression, labels: ['Německo', 'Germany'] as const },
   central: { bounds: [[47.6, 11.6], [55.6, 24.7]] as LatLngBoundsExpression, labels: ['Česko a Polsko', 'Czechia and Poland'] as const },
   europe: { bounds: [[34, -13], [71, 61]] as LatLngBoundsExpression, labels: ['Evropa a Rusko', 'Europe and Russia'] as const },
   russia: { bounds: [[41, 18], [73, 61]] as LatLngBoundsExpression, labels: ['Evropské Rusko', 'European Russia'] as const },
@@ -81,6 +82,7 @@ function AreaReadings({ stations, daily, sources }: {
   const official = (id: string) => sources.find(source => source.id === id)?.homepage
   const splits = [
     { key: 'CZ', label: text('Česko', 'Czechia'), source: 'sujb-monras', filter: (row: RadiationStation) => row.country === 'CZ' },
+    { key: 'DE', label: text('Německo', 'Germany'), source: 'bfs-odl', filter: (row: RadiationStation) => row.country === 'DE' },
     { key: 'PL-N', label: text('Polsko · sever', 'Poland · north'), source: 'paa-radiation',
       filter: (row: RadiationStation) => row.country === 'PL' && row.geometry.coordinates[1] >= 52 },
     { key: 'PL-S', label: text('Polsko · jih', 'Poland · south'), source: 'paa-radiation',
@@ -98,7 +100,7 @@ function AreaReadings({ stations, daily, sources }: {
           : (key === 'CZ' ? text('Medián hodinových maxim', 'Median of hourly maxima') : text('Medián stanic', 'Station median')) + ' · ' + count}</p>
         {stale && <span className="rad-stale-label">{text('Starší měření', 'Older readings')}</span>}
         {latest && <p className="muted">{text('Poslední měření', 'Latest observation')} · <EventTime value={latest} /></p>}
-        {link && <SourceLink href={link}>{key === 'CZ' ? 'MonRaS' : 'PAA'}</SourceLink>}
+        {link && <SourceLink href={link}>{key === 'CZ' ? 'MonRaS' : key === 'DE' ? 'BfS' : 'PAA'}</SourceLink>}
       </div>
     })}
     <div className="rad-area-card" aria-label={text('Evropské Rusko', 'European Russia')} role="group">
@@ -112,7 +114,8 @@ function AreaReadings({ stations, daily, sources }: {
 }
 
 export function RadiationMap({ stations, daily, sources, failed, dailyFailed, retry, onSelectStation,
-  destination, setDestination, radiusKm, setRadiusKm, olderVisible, setOlderVisible }: {
+  destination, setDestination, radiusKm, setRadiusKm, olderVisible, setOlderVisible, initialView = 'czechia' }: {
+  initialView?: View
   destination?: MapDestination; setDestination: (destination?: MapDestination) => void
   radiusKm: RadiusKm; setRadiusKm: (radius: RadiusKm) => void
   olderVisible: boolean; setOlderVisible: (visible: boolean) => void
@@ -125,7 +128,7 @@ export function RadiationMap({ stations, daily, sources, failed, dailyFailed, re
   const [geometry, setGeometry] = useState<MapData>()
   const [mapFailed, setMapFailed] = useState(false)
   const [mapAttempt, setMapAttempt] = useState(0)
-  const [view, setView] = useState<View>('czechia')
+  const [view, setView] = useState<View>(initialView)
   const [placing, setPlacing] = useState(false)
   const [mode, setMode] = useState<Mode>('values')
   const [dailyVisible, setDailyVisible] = useState(true)
@@ -168,7 +171,7 @@ export function RadiationMap({ stations, daily, sources, failed, dailyFailed, re
   function chooseDestination(next?: MapDestination) {
     setDestination(next)
     setPlacing(false)
-    if (!next) setView('czechia')
+    if (!next) setView(initialView)
   }
 
   const fit = () => {

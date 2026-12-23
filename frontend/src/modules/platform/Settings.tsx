@@ -1,3 +1,7 @@
+import { useState } from 'react'
+import { Modal } from '../../components/Dialog'
+import { clearSavedPins, readSavedPins } from '../map/savedPins'
+import { useMediaReview } from '../media/useMediaReview'
 import { Database, Globe2, LayoutGrid, Palette, Settings2, Star } from 'lucide-react'
 import { useUi } from '../../components/context'
 import { PageHeading, PanelHeading, PeriodSelect, ScopeSelect, SeveritySelect } from '../../components/Ui'
@@ -9,6 +13,45 @@ const moduleTitles = { map: 'map', news: 'latest', brief: 'dailyBrief', trend: '
 
 function toggle<T>(items: T[], value: T, checked: boolean) {
   return checked ? [...new Set([...items, value])] : items.filter(item => item !== value)
+}
+
+function LocalData() {
+  const { text } = useUi()
+  const [pins, setPins] = useState(() => readSavedPins().length)
+  const { count, clearReview, temporary } = useMediaReview()
+  const [confirm, setConfirm] = useState<'places' | 'review'>()
+  const [failed, setFailed] = useState(false)
+  const places = text('Smazat uložená místa', 'Delete saved places')
+  const history = text('Smazat označení přečtených zpráv', 'Clear read marks')
+  const remove = () => {
+    const ok = confirm === 'places' ? clearSavedPins() : clearReview()
+    if (confirm === 'places' && ok) setPins(0)
+    setFailed(!ok)
+    setConfirm(undefined)
+  }
+  return <section className="panel">
+    <PanelHeading title={text('Data v prohlížeči', 'Browser data')} icon={<Database size={18} />} />
+    <div className="settings-body">
+      <div className="setting-row"><span>{text('Moje místa', 'My places')} · {pins}</span>
+        {pins > 0 && <button className="text-link" type="button" onClick={() => setConfirm('places')}>{places}</button>}</div>
+      <div className="setting-row"><span>{text('Označeno jako přečtené', 'Marked as read')} · {count}</span>
+        {count > 0 && <button className="text-link" type="button" onClick={() => setConfirm('review')}>{history}</button>}</div>
+      <p className="muted">{text('Obnovení výchozího nastavení zachová místa a přečtené zprávy.',
+        'Restoring defaults keeps your saved places and read marks.')}</p>
+      {temporary && <p role="status">{text('Označení se ukládají jen v tomto okně.', 'Read marks are kept only in this tab.')}</p>}
+      {failed && <p role="alert">{text('Změnu se nepodařilo uložit.', 'Could not save this change.')}</p>}
+    </div>
+    {confirm && <Modal title={confirm === 'places' ? places : history} onClose={() => setConfirm(undefined)}>
+      <div className="settings-body">
+        <p>{confirm === 'places' ? text('Smazat všechna místa z obou map v tomto prohlížeči?', 'Delete all places from both maps in this browser?')
+          : text('Označit všechny zprávy v tomto prohlížeči jako nepřečtené?', 'Mark all reports in this browser as unread?')}</p>
+        <div className="setting-row">
+          <button type="button" className="text-link" onClick={() => setConfirm(undefined)}>{text('Zrušit', 'Cancel')}</button>
+          <button type="button" className="button" onClick={remove}>{text('Smazat', 'Delete')}</button>
+        </div>
+      </div>
+    </Modal>}
+  </section>
 }
 
 export function Settings({ data }: { data: Dataset }) {
@@ -59,6 +102,7 @@ export function Settings({ data }: { data: Dataset }) {
             onChange={period => update({ period: period as Preferences['period'] })} /></div>
         </div>
       </section>
+      <LocalData />
       <section className="panel">
         <PanelHeading title={t('favoriteCategories')} icon={<Star size={18} />} />
         <div className="checkbox-list settings-body">

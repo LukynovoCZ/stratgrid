@@ -1,7 +1,10 @@
-import { MediaPreview } from '../media/MediaRows'
-import { Activity, ArrowRight, CalendarDays, CircleHelp, ClipboardList, CloudSun, Database, LineChart, ListFilter, Newspaper, Radar, Route, ShieldAlert, TrendingUp } from 'lucide-react'
+import './focus.css'
+import { mediaArea, mediaFor } from '../media/MediaRows'
+import { useMediaReview } from '../media/useMediaReview'
+import { FocusBar } from './FocusBar'
+import { LatestPanel, MediaCoverage } from './MediaCoverage'
+import { Activity, ArrowRight, CalendarDays, CircleHelp, ClipboardList, Database, LineChart, Inbox, Radar, ShieldAlert, TrendingUp } from 'lucide-react'
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react'
-import { Modal } from '../../components/Dialog'
 import { useUi } from '../../components/context'
 import { CategoryVisibility } from '../../components/CategoryVisibility'
 import { NewsRows } from '../../components/EventRows'
@@ -9,41 +12,14 @@ import { Empty, EventTime, LinkAction, PageHeading, PanelHeading, ScopeShortcuts
 import { scopeLabels } from '../../config/navigation'
 import { routeLink } from '../../hooks/useRoute'
 import { currentAlert, hour, millis, number, publishedTime, scopedEvents, scopeIncludes, statusFresh, time } from '../../services/data'
-import { CoverageLinks } from '../../components/SourceChecks'
+import { CoverageLinks, WarningLinks } from '../../components/SourceChecks'
 import { sourcesToCheck } from '../../services/sourceHealth'
 import { TrendChart } from './TrendChart'
 import { coverageSurges } from '../../services/coverage'
 import type { Dataset, PublicConfiguration, Scope } from '../../types/data'
 
+const RadiationPreview = lazy(() => import('../alert/Radiation').then(module => ({ default: module.RadiationPage })))
 const MapPanel = lazy(() => import('../map/MapPanel').then(module => ({ default: module.MapPanel })))
-const quickCategories = [
-  { id: 'weather-warnings', icon: CloudSun, cs: 'Počasí', en: 'Weather' },
-  { id: 'transport', icon: Route, cs: 'Doprava', en: 'Transport' },
-]
-
-function QuickFilters({ data }: { data: Dataset }) {
-  const { preferences, update, t, text } = useUi()
-  const [open, setOpen] = useState(false)
-  const hidden = new Set(preferences.hiddenCategories)
-  const visible = data.categories.filter(category => !hidden.has(category.id)).length
-  return <div className="quick-filters" role="group" aria-label={t('categories')}>
-    {quickCategories.map(({ id, icon: Icon, cs, en }) =>
-      <button key={id} type="button" aria-pressed={!hidden.has(id)} onClick={() => {
-        if (hidden.has(id)) hidden.delete(id)
-        else hidden.add(id)
-        update({ hiddenCategories: [...hidden] })
-      }}>
-        <Icon size={14} aria-hidden="true" />{text(cs, en)}<span className="quick-switch" aria-hidden="true" />
-      </button>)}
-    <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-      <ListFilter size={14} aria-hidden="true" />{t('categories')} <span>{visible}/{data.categories.length}</span>
-    </button>
-    {open && <Modal title={t('allCategories')} onClose={() => setOpen(false)} wide>
-      <CategoryVisibility categories={data.categories} expanded />
-      <div className="panel-footer-link"><button type="button" className="button" onClick={() => setOpen(false)}>{t('close')}</button></div>
-    </Modal>}
-  </div>
-}
 
 function Metric({ title, value, description, icon, color, href }: {
   title: string; value: string; description: string; icon: ReactNode; color: 'cyan' | 'amber' | 'green' | 'neutral'; href: string;
@@ -97,20 +73,36 @@ export function Dashboard({ data, configuration, forcedScope }: { data: Dataset;
   const modules = new Set(preferences.modules)
   const surges = coverageSurges(events, now).slice(0, 3)
   const scopeParameters = { scope }
+  const radiation = preferences.profile === 'radiation' && modules.has('map')
+  const days = Math.min(30, preferences.period)
+  const mediaEnabled = scope !== 'WORLD' && scope !== 'SK' && data.sources.some(s => s.method === 'media-rss')
+  const rows = mediaEnabled ? mediaFor(data, scope, preferences.hiddenCategories, now, days) : []
+  const { isReviewed, temporary } = useMediaReview()
+  const unread = rows.filter(({ item }) => !isReviewed(item)).length
   const quoteDay = time(status.generated_at, locale, { day: 'numeric', month: 'long', year: 'numeric' })
 
   return <div className="dashboard">
     <PageHeading title={forcedScope ? t(scopeLabels[scope]) : t('dashboard')}
-      description={<QuickFilters data={data} />}
+      description={mediaEnabled && <a className="risk-caption" href={routeLink('methods')}><CircleHelp size={13} aria-hidden="true" />
+        {t('situation')} · {status.risk_assessment} · {t('insufficient')}</a>}
       action={<ScopeShortcuts value={scope} onChange={next => {
         if (forcedScope && next !== scope) {
           if (next === 'SK') { update({ scope: next }); window.location.hash = routeLink('overview') }
           else window.location.hash = routeLink(({ CZ: 'cz', DE: 'de', EU: 'eu', WORLD: 'world' } as const)[next])
         } else update({ scope: next })
       }} />} />
+    <FocusBar data={data} />
+    {!fresh && <aside className="stale-dashboard">
+      <span>{text('Poslední úspěšný sběr', 'Last successful collection')} · <EventTime value={status.last_successful_update} /></span>
+      <LinkAction href={routeLink('sources', { filter: 'issues' })}>{text('Ověřit aktuálnost', 'Check freshness')}</LinkAction>
+    </aside>}
     <div className="metrics-grid">
       <Metric title={t('newEvents')} value={number(last24.length, locale)} description={t('past24')}
         icon={<Activity size={18} />} color="cyan" href={routeLink('news', { scope, period: '1', favorites: '1' })} />
+      {mediaEnabled && <Metric title={text('Nepřečtené zprávy', 'Unread reports')} value={number(unread, locale)}
+        description={temporary ? text('Pouze v tomto okně', 'This tab only') : text('Monitoring médií', 'Media monitor') + ' · ' +
+          (days === 1 ? '24 h' : days + text(' dní', ' days'))}
+        icon={<Inbox size={18} />} color="cyan" href={routeLink('media', { scope, period: String(days), reviewed: '0' })} />}
       <Metric title={t('activeAlerts')} value={warningsFresh && !weatherHidden ? number(active.length, locale) : '—'}
         description={alertHint}
         icon={<ShieldAlert size={18} />} color="amber" href={routeLink('alerts', scopeParameters)} />
@@ -118,8 +110,8 @@ export function Dashboard({ data, configuration, forcedScope }: { data: Dataset;
         description={issues.length ? text('K prověření · ', 'Needs review · ') + issues.length : fresh ? t('sourceHint') : t('dataStale')}
         icon={<Database size={17} />} color={!fresh ? 'neutral' : issues.length ? 'amber' : 'green'}
         href={routeLink('sources', issues.length ? { filter: 'issues' } : undefined)} />
-      <Metric title={t('situation')} value={status.risk_assessment} description={t('insufficient')}
-        icon={<CircleHelp size={18} />} color="neutral" href={routeLink('methods')} />
+      {!mediaEnabled && <Metric title={t('situation')} value={status.risk_assessment} description={t('insufficient')}
+        icon={<CircleHelp size={18} />} color="neutral" href={routeLink('methods')} />}
     </div>
     <CoverageLinks issues={issues} scope={scope} />
     {surges.length > 0 && <section className="panel coverage-surge-panel">
@@ -130,19 +122,31 @@ export function Dashboard({ data, configuration, forcedScope }: { data: Dataset;
           `${recent} new independent origins in 24 h · ${previous} in the preceding window`)}</span>
       </li>)}</ul>
     </section>}
-    {(modules.has('map') || modules.has('news')) && <div className="overview-grid">
-      {modules.has('map') && <Suspense fallback={<section className="panel map-loading"><Empty>{t('loading')}</Empty></section>}>
-        <MapPanel events={events} alerts={scopeAlerts} scope={scope} onScope={next => update({ scope: next })}
-          configuration={configuration} mapLinkQuery={{ scope, period: String(mapPeriod) }}
-          period={mapPeriod} onPeriod={setMapPeriod} />
-      </Suspense>}
-      {modules.has('news') && <section className="panel latest-panel">
-        <PanelHeading title={t('latest')} icon={<Newspaper size={18} />} />
-        <NewsRows events={latest} data={data} />
-        <div className="panel-footer-link"><LinkAction href={routeLink('news', { scope, period: '0', favorites: '1' })}>{t('allNews')}</LinkAction></div>
-      </section>}
+    {preferences.profile !== 'personal' && <div className="profile-actions">
+      {preferences.profile === 'travel' ? <>
+        <LinkAction href={routeLink('map', { scope, period: String(mapPeriod) })}>
+          {text('Najít cíl nebo uložené místo', 'Find a destination or saved place')}</LinkAction>
+        <WarningLinks area={scope} />
+      </> : preferences.profile === 'unrest' ? <>
+        <LinkAction href={routeLink('crime', { scope: mediaArea(scope) })}>{t('violentCrime')}</LinkAction>
+        <LinkAction href={routeLink('media', { scope: 'EU', topic: 'unrest' })}>
+          {text('Nepokoje v Evropě', 'Unrest in Europe')}</LinkAction>
+      </> : <>
+        <LinkAction href={routeLink('radiation')}>{text('Stanice a vývoj za 24 h', 'Stations and 24-hour trends')}</LinkAction>
+        <LinkAction href={routeLink('media', { scope: 'EU', topic: 'nuclear' })}>
+          {text('Jaderná bezpečnost v médiích', 'Nuclear safety in the media')}</LinkAction>
+      </>}
     </div>}
-    {modules.has('news') && <MediaPreview data={data} scope={scope} />}
+    {(modules.has('map') || modules.has('news')) && <div className={'overview-grid' + (radiation ? ' dose-overview' : '')}>
+      {modules.has('map') && <Suspense fallback={<section className="panel map-loading"><Empty>{t('loading')}</Empty></section>}>
+        {radiation ? <RadiationPreview key={scope} data={data} previewScope={scope} /> :
+          <MapPanel events={events} alerts={scopeAlerts} scope={scope} onScope={next => update({ scope: next })}
+          configuration={configuration} mapLinkQuery={{ scope, period: String(mapPeriod) }}
+          period={mapPeriod} onPeriod={setMapPeriod} />}
+      </Suspense>}
+      {modules.has('news') && <LatestPanel key={scope + preferences.profile} data={data} events={latest} scope={scope} media={rows} days={days} />}
+    </div>}
+    {modules.has('news') && mediaEnabled && <MediaCoverage data={data} />}
     {(modules.has('brief') || modules.has('trend')) && <div className="overview-grid second-grid">
       {modules.has('brief') && <section className="panel brief-preview">
         <PanelHeading title={t('dailyBrief')} icon={<ClipboardList size={18} />}>

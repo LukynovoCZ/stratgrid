@@ -11,3 +11,6 @@
   .radiation-map .rad-map-controls .segmented button { flex: 1 1 44%; }
 }
 .radiation-trend { scroll-margin-block-start: 5rem; }
+@media (max-width: 440px) {
+  .radiation-map .rad-area-card:last-child { grid-column: 1 / -1; }
+}

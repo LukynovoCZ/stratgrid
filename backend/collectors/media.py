@@ -11,7 +11,7 @@ import feedparser
 from backend.collectors.http import CollectionError
 from backend.collectors.parsing import canonical_url, clean_text, date_time, identifier, normalize, safe_feed
 from backend.configuration import ROOT, read_yaml
-from backend.validators.models import MediaMention, MediaTopic, Source
+from backend.validators.models import MediaContext, MediaMention, MediaTopic, Source
 
 # Do not convert missing-person appeals, wanted notices and exercises into incident leads.
 EXCLUDE = re.compile(r"\b(?:vermisst\w*|zeugenaufruf|zeugen gesucht|fahndung\w*|patrani po|pohresovan\w*|"
@@ -28,7 +28,15 @@ def rules(language: str):
     topics = [(MediaTopic(id=key, category=category, name={"cs": cs, "en": en}), pattern("|".join(filter(None, (regex, extra.get(key))))))
               for key, category, cs, en, regex in config["topics"]]
     countries = [(country, pattern(regex)) for country, regex in config["countries"].items()]
-    return topics, countries, pattern("|".join(config["ignore_phrases"]))
+    context = [(MediaContext(cs=cs, en=en), pattern(regex)) for cs, en, regex in config["context"]]
+    return topics, countries, context, pattern("|".join(config["ignore_phrases"]))
+
+
+def context_labels(title: str, vocabulary: list[tuple[MediaContext, re.Pattern[str]]]) -> list[MediaContext]:
+    # Only use positions for sorting. Neither matched strings nor snippets reach the index.
+    found = [(match.start(), label) for label, regex in vocabulary if (match := regex.search(title))]
+    found.sort(key=lambda hit: hit[0])
+    return [label for _, label in found[:3]]
 
 
 @dataclass(frozen=True)
@@ -44,7 +52,7 @@ def parse_media(body: bytes, source: Source, now: datetime) -> MediaEdition:
     feed = feedparser.parse(body, resolve_relative_uris=False, sanitize_html=True)
     if not feed.version or not feed.entries:
         raise CollectionError("Empty or invalid media feed")
-    topics, countries, ignore_phrases = rules(source.languages[0])
+    topics, countries, context, ignore_phrases = rules(source.languages[0])
     selected: dict[str, MediaMention] = {}
     seen: dict[str, datetime] = {}
     for entry in feed.entries[:300]:
@@ -85,6 +93,7 @@ def parse_media(body: bytes, source: Source, now: datetime) -> MediaEdition:
         item = MediaMention(
             id=identity, source_id=source.id, url=url, published_at=published, topics=matches,
             countries=[code for code, regex in countries if regex.search(title)][:8],
+            context=context_labels(subject, context),
         )
         selected[identity] = item
     if not seen:

@@ -1,6 +1,7 @@
 import { Activity, Database, Menu, Moon, RefreshCw, Search, Sun } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { navigation, routes, type Route } from '../config/navigation'
+import { profiles, switchProfile } from '../config/profiles'
 import { routeLink } from '../hooks/useRoute'
 import { sourcesToCheck } from '../services/sourceHealth'
 import { asset, statusFresh, time } from '../services/data'
@@ -113,6 +114,13 @@ export function Shell({ children, route, data, failed, checking, lastCheck, onRe
         <Clock compact />
       </div>
       <main id="main" className="main-content" tabIndex={-1}>
+        {data && preferences.profile !== 'personal' && ['media', 'news', 'map', 'archive', 'alerts', 'radiation'].includes(route) &&
+          <div className="active-profile">
+            <span>{text('Kategorie podle režimu', 'Categories from mode')} · {profiles[preferences.profile][locale]}</span>
+            <button type="button" className="text-link" onClick={() => update(switchProfile(preferences, 'personal', data.categories))}>
+              {text('Zpět na můj výběr', 'Return to my view')}
+            </button>
+          </div>}
         {failed && data && <div role="status" className="notice source-notice">
           <span>{text('Aktualizace se nezdařila. Zobrazuji poslední uložená data z ',
             'Refresh failed. Showing the saved snapshot from ')}{time(data.status.generated_at, locale)}.</span>

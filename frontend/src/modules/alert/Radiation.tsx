@@ -1,12 +1,12 @@
 import { Radiation } from 'lucide-react'
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useUi } from '../../components/context'
 import { CountrySelect, Empty, EventTime, LinkAction, PageHeading, PanelHeading, SourceLink } from '../../components/Ui'
 import { CheckLinks } from '../../components/SourceChecks'
 import { EventRows } from '../../components/EventRows'
 import { routeLink } from '../../hooks/useRoute'
 import { countryName, europeanCountries, hour, millis } from '../../services/data'
-import type { Dataset, DataSource, RadiationStation } from '../../types/data'
+import type { Dataset, DataSource, RadiationStation, Scope } from '../../types/data'
 import { pointDistance, type MapDestination, type RadiusKm } from '../map/nearby'
 import { gammaRate, radiationFresh, radiationStatistics, radiationSummary, useRadiation } from './radiationData'
 
@@ -170,10 +170,13 @@ function RadiationCoverage({ sources, stations, nearby }: { sources: DataSource[
   </section>
 }
 
-export function RadiationPage({ data }: { data: Dataset }) {
+export function RadiationPage({ data, previewScope, station }: { data: Dataset; previewScope?: Scope; station?: string }) {
   const { preferences, t, text, now } = useUi()
   const { stations, failed, daily, dailyFailed, retry } = useRadiation(true, true)
-  const [selectedStation, setSelectedStation] = useState<string>()
+  const [selectedStation, setSelectedStation] = useState(station)
+  const openTrend = useCallback((id: string) => {
+    window.location.hash = routeLink('radiation', { station: id })
+  }, [])
   const [destination, setDestination] = useState<MapDestination>()
   const [radiusKm, setRadiusKm] = useState<RadiusKm>(150)
   const [olderVisible, setOlderVisible] = useState(true)
@@ -181,6 +184,14 @@ export function RadiationPage({ data }: { data: Dataset }) {
     (!destination || pointDistance(destination.coordinates, row.geometry.coordinates) <= radiusKm)), [stations, destination, radiusKm])
   const visible = useMemo(() => olderVisible ? inRange : inRange?.filter(row => radiationFresh(row, now)),
     [inRange, olderVisible, now])
+  const map = <Suspense fallback={<section className="panel map-loading"><Empty>{t('loading')}</Empty></section>}>
+      <RadiationMap stations={visible} daily={daily} sources={data.sources} failed={failed} dailyFailed={dailyFailed} retry={retry}
+        destination={destination} setDestination={setDestination} radiusKm={radiusKm} setRadiusKm={setRadiusKm}
+        olderVisible={olderVisible} setOlderVisible={setOlderVisible} onSelectStation={previewScope ? openTrend : setSelectedStation}
+        initialView={previewScope === 'DE' ? 'germany' : previewScope === 'SK' ? 'central' :
+          previewScope === 'WORLD' || previewScope === 'EU' ? 'europe' : 'czechia'} />
+    </Suspense>
+  if (previewScope) return map
   const related = data.events.filter(event => event.category === 'nuclear-safety')
   const keywords = data.categories.find(category => category.id === 'nuclear-safety')?.rules ?? []
   const relatedSources = data.sources.filter(source => source.monitoring_topics?.includes('nuclear-safety'))
@@ -190,11 +201,7 @@ export function RadiationPage({ data }: { data: Dataset }) {
       'Porovnej aktuální měření gama záření, jejich stáří a běžné pozadí jednotlivých stanic.',
       'Compare current gamma dose rates, observation times and each station’s usual background.',
     )} action={<a className="button" href={routeLink('map', { scope: 'CZ', radiation: '1' })}>{t('mapView')}</a>} />
-    <Suspense fallback={<section className="panel map-loading"><Empty>{t('loading')}</Empty></section>}>
-      <RadiationMap stations={visible} daily={daily} sources={data.sources} failed={failed} dailyFailed={dailyFailed} retry={retry}
-        destination={destination} setDestination={setDestination} radiusKm={radiusKm} setRadiusKm={setRadiusKm}
-        olderVisible={olderVisible} setOlderVisible={setOlderVisible} onSelectStation={setSelectedStation} />
-    </Suspense>
+    {map}
     {visible && (!destination || visible.length > 0) &&
       <RadiationCoverage stations={visible} sources={data.sources} nearby={!!destination} />}
     <RadiationReadings stations={visible} failed={failed} sources={data.sources} selectedId={selectedStation} onSelect={setSelectedStation} />

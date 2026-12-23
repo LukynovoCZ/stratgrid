@@ -53,13 +53,15 @@ Briefings are assembled from event and source IDs with deterministic rules. The 
 
 ## Media leads
 
-The [topic rules](config/media.yaml) match normalized Czech, German and English headlines. Up to four labels describe each match. The publisher, timestamp and link let readers check the context. The monitor drops recognized drills, appeals and excluded credits. A keyword can match commentary or historical reporting. A feed with no matches does not establish that an area is safe.
+The [topic rules](config/media.yaml) match normalized Czech, German and English headlines. Up to four labels describe each match. The publisher, timestamp and link let readers check the context. A controlled bilingual vocabulary adds up to three contextual labels in order of mention. Place, topic and context matches describe text in a headline. A city name alone cannot establish that an event affected a nuclear facility. Increment `MEDIA_REVISION` in the runner for changes that need a new copy of the feed. Collection still respects the polling interval. The monitor drops recognized drills, appeals and excluded credits. A keyword can match commentary or historical reporting. A feed with no matches does not establish that an area is safe.
 
 Czech and German views include their local publishers and explicit mentions in other feeds. The mention filter checks selected place names and country references, including some regions. The Europe view combines the monitored feeds. Neither publisher location nor a place mentioned in a title establishes the site of an incident. The monitor never creates coordinates or severity estimates.
 
 Every match stays `UNVERIFIED`, including matches in agency headlines. Editorial review is a separate step. The index contributes no incidents, alerts, briefing claims, surge signals or independent confirmations. Identical links and shared Saxon programme IDs collapse to one entry. Different links may still discuss one incident. Reviewed links leave the index.
 
 The collector inspects up to 300 feed entries and retains up to 60 matches per source for 30 days. A correction can remove a match when its link or shared ID reappears. A failed request or an unchanged response preserves previous matches within those limits. Freshness uses the time of the last successful read and the newest valid dated link, including links without a topic match. Each has a separate threshold. On a stale feed, use the direct link to check for later developments.
+
+The European media table counts each link once per matching topic and area in the selected rolling window. The same link can match several cells. The total counts distinct visible links, including topics outside the five highlighted rows. Counts include reviewed links. The separate unread tile covers the selected area and the preferred time range capped at 30 days. The availability row counts the automated feeds assigned to each area. A dash indicates missing coverage when there are neither matches nor fresh local feeds.
 
 ## Retention and coverage changes
 

@@ -73,7 +73,7 @@ function Page({ route, params, data, configuration, failed, refresh }: {
     case 'archive':
     case 'cyber': return <EventBrowser data={data} params={params} mode={route} />
     case 'alerts': return <Alerts data={data} params={params} />
-    case 'radiation': return <RadiationPage data={data} />
+    case 'radiation': return <RadiationPage data={data} station={params.get('station') ?? undefined} />
     case 'briefing': return <Brief data={data} />
     case 'trends': return <Trends data={data} />
     case 'szs': return <Szs data={data} />

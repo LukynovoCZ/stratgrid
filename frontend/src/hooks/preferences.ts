@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { DashboardModule, Preferences, Scope } from '../types/data'
+import { defaultHidden, profileIds } from '../config/profiles'
 import { severityLevels } from '../types/data'
 
 const storageKey = 'stratgrid.preferences.v1'
@@ -9,7 +10,8 @@ const scopes: Scope[] = ['CZ', 'DE', 'SK', 'EU', 'WORLD']
 
 export const defaults: Preferences = {
   locale: 'cs', theme: 'dark', scope: 'CZ', mapScope: 'CZ', region: '', district: '',
-  categories: [], hiddenCategories: ['weather-warnings', 'transport'], sources: [], severity: 'UNKNOWN', period: 7, modules,
+  profile: 'personal', profileFilters: {},
+  categories: [], hiddenCategories: defaultHidden, sources: [], severity: 'UNKNOWN', period: 7, modules,
 }
 
 function stored(): Preferences {
@@ -19,6 +21,9 @@ function stored(): Preferences {
     const stringArray = (list: unknown) => Array.isArray(list) ? list.filter((value): value is string => typeof value === 'string').slice(0, 150) : []
     const hiddenCategories = stringArray(value.hiddenCategories)
     return {
+      profile: profileIds.includes(value.profile) ? value.profile : defaults.profile,
+      profileFilters: Object.fromEntries(profileIds.filter(id => Array.isArray(value.profileFilters?.[id]))
+        .map(id => [id, stringArray(value.profileFilters[id])])),
       locale: value.locale === 'en' ? 'en' : 'cs',
       theme: value.theme === 'light' ? 'light' : 'dark',
       scope: scopes.includes(value.scope) ? value.scope : defaults.scope,

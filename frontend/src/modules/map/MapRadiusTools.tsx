@@ -1,9 +1,12 @@
-import { MapPin, Search, X } from 'lucide-react'
+import { Bookmark, MapPin, Search, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useUi } from '../../components/context'
+import { Modal } from '../../components/Dialog'
 import { SourceLink } from '../../components/Ui'
 import { asset, countryName } from '../../services/data'
 import { radiusChoices, type MapDestination, type RadiusKm } from './nearby'
+import { maxPinName, maxSavedPins, pinName, readSavedPins, roundedPoint, savedPinsKey, writeSavedPins, type SavedPin } from './savedPins'
+import './savedPins.css'
 
 type City = [name: string, country: string, latitude: number, longitude: number, population: number, aliases: string[]]
 type CityIndex = Map<string, { city: City; names: string[] }[]>
@@ -45,6 +48,15 @@ export function MapRadiusTools({ destination, radiusKm, placing, onRadius, onPla
 }) {
   const { locale, text, t } = useUi()
   const [input, setInput] = useState('')
+  const [pins, setPins] = useState(readSavedPins)
+  const [draft, setDraft] = useState<string>()
+  const [storageFailed, setStorageFailed] = useState(false)
+  const point = destination && roundedPoint(destination.coordinates)
+  const saved = pins.find(pin => point && pin.coordinates[0] === point[0] && pin.coordinates[1] === point[1])
+  const full = !saved && pins.length >= maxSavedPins
+  const saveLabel = saved ? text('Upravit místo', 'Edit place') : text('Uložit místo', 'Save place')
+  const failure = text('Změnu se nepodařilo uložit. Zkontrolujte úložiště prohlížeče.',
+    'Could not save your changes. Check browser storage.')
   const [cities, setCities] = useState<CityIndex>()
   const [retry, setRetry] = useState(0)
   const [failed, setFailed] = useState(false)
@@ -59,6 +71,24 @@ export function MapRadiusTools({ destination, radiusKm, placing, onRadius, onPla
       .catch(() => { if (!cancelled) setFailed(true) })
     return () => { cancelled = true }
   }, [searching, cities, retry])
+
+  useEffect(() => {
+    function refresh(event: StorageEvent) {
+      if (event.key === savedPinsKey || event.key === null) setPins(readSavedPins())
+    }
+    window.addEventListener('storage', refresh)
+    return () => window.removeEventListener('storage', refresh)
+  }, [])
+
+  function persist(next: SavedPin[]) {
+    const success = writeSavedPins(next)
+    setStorageFailed(!success)
+    if (success) {
+      setPins(next)
+      setDraft(undefined)
+    }
+    return success
+  }
 
   const matches = useMemo(() => {
     if (!cities || !searching) return []
@@ -122,9 +152,55 @@ export function MapRadiusTools({ destination, radiusKm, placing, onRadius, onPla
       </button>}
     </div>
     {placing && <p className="map-radius-hint" role="status">{placementHelp}</p>}
-    {destination && <p className="map-radius-hint">
-      {destination.name ?? text('Bod z mapy', 'Point on the map')} · {radiusKm} km ·{' '}
-      {text('Poloměr zahrnuje všechny země, kterých se dotýká.', 'The radius includes every country it touches.')}
-    </p>}
+    {destination && <div className="pin-caption">
+      <p className="map-radius-hint">
+        {destination.name ?? text('Bod z mapy', 'Point on the map')} · {radiusKm} km ·{' '}
+        {text('Poloměr zahrnuje všechny země, kterých se dotýká.', 'The radius includes every country it touches.')}
+      </p>
+      {full ? <span className="map-radius-hint">{text('Pro další místo nejprve jedno smažte.', 'Delete a saved place to add another.')}</span>
+        : <button type="button" className="text-link" aria-haspopup="dialog" onClick={() => {
+          setStorageFailed(false)
+          setDraft(pinName(saved?.name ?? destination.name ?? ''))
+        }}><Bookmark size={15} aria-hidden="true" />{saveLabel}</button>}
+    </div>}
+    {pins.length > 0 && <div className="saved-pins">
+      <span>{text('Moje místa', 'My places')}</span>
+      <ul aria-label={text('Moje místa', 'My places')}>{pins.map(pin => <li key={pin.coordinates.join(',')}>
+        <button type="button" aria-current={saved === pin && radiusKm === pin.radiusKm} onClick={() => {
+          setInput('')
+          onRadius(pin.radiusKm)
+          onDestination({ name: pin.name, coordinates: pin.coordinates })
+        }}>
+          <strong>{pin.name}</strong><span>{pin.radiusKm} km</span>
+        </button>
+        <button type="button" aria-label={text('Smazat místo', 'Delete place') + ' · ' + pin.name}
+          onClick={() => persist(pins.filter(other => other !== pin))}>
+          <Trash2 size={14} aria-hidden="true" />
+        </button>
+      </li>)}</ul>
+    </div>}
+    {storageFailed && draft === undefined && <p role="alert" className="pin-notice">{failure}</p>}
+    {draft !== undefined && point && <Modal title={saveLabel} onClose={() => {
+      setDraft(undefined)
+      setStorageFailed(false)
+    }}>
+      <form className="save-pin-form" onSubmit={event => {
+        event.preventDefault()
+        const name = pinName(draft)
+        if (!name || full) return
+        if (destination && persist([{ name, coordinates: point, radiusKm }, ...pins.filter(pin => pin !== saved)])) {
+          onDestination({ ...destination, name })
+        }
+      }}>
+        <label>{text('Název místa', 'Place name')}
+          <input className="control" required autoFocus autoComplete="off" maxLength={maxPinName}
+            value={draft} onChange={event => setDraft(event.target.value)} />
+        </label>
+        <p>{text('Název, zaokrouhlené souřadnice a poloměr se uloží jen v tomto prohlížeči. Místo pak najdete v mapě i v radiačních měřeních.',
+          'The name, rounded coordinates and radius are saved in this browser only. Use this place on the main map and the radiation map.')}</p>
+        {storageFailed && <p role="alert" className="pin-notice">{failure}</p>}
+        <button type="submit" className="button" disabled={!pinName(draft) || full}>{text('Uložit', 'Save')} · {radiusKm} km</button>
+      </form>
+    </Modal>}
   </section>
 }

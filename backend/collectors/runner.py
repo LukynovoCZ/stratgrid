@@ -17,7 +17,13 @@ class CacheEntry(Model):
     modified: str | None
 
 
+# Parsed matches are kept without the upstream text. A vocabulary change needs
+# one fresh copy on the next scheduled read, even when the RSS ETag is unchanged.
+MEDIA_REVISION = 2
+
+
 class SourceCache(Model):
+    media_revision: int | None = None
     validators: dict[str, CacheEntry] = {}
     article_ids: list[str] = []
     document_url: str | None = None
@@ -43,7 +49,9 @@ def collect(
         return response
 
     endpoint = str(source.endpoint)
-    if source.method == "paa-wfs":
+    if source.method == "media-rss":
+        source_document = fetch(endpoint, conditional=cache.media_revision == MEDIA_REVISION)
+    elif source.method == "paa-wfs":
         window = paa_window(endpoint, now)
         source_document = fetch(window, conditional=False)
         cache.validators = {window: cache.validators[window]}
@@ -82,13 +90,14 @@ def collect(
         cache.last_document_day, cache.document_url = day, report_url
         return (None if report.body is None else parse_russian_regions(report.body, source, day, report.url)), cache
     if source_document.body is None:
-        if source.method == "media-rss" and cache.last_document_at is None:
+        if source.method == "media-rss" and (cache.last_document_at is None or cache.media_revision != MEDIA_REVISION):
             raise CollectionError("304 without a cached media edition")
         return None, cache
     if source.method == "media-rss":
         edition = parse_media(source_document.body, source, now)
         if cache.last_document_at and edition.newest < cache.last_document_at:
             raise CollectionError("Media feed returned an older edition")
+        cache.media_revision = MEDIA_REVISION
         cache.last_document_at = edition.newest
         return edition, cache
     if source.method in STATION_PARSERS:

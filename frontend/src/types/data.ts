@@ -207,6 +207,7 @@ export interface Briefing {
 }
 
 export interface MediaMention {
+  context?: Record<Locale, string>[]
   id: string
   source_id: string
   url: string
@@ -239,7 +240,11 @@ export interface PublicConfiguration {
 
 export type DashboardModule = 'map' | 'news' | 'brief' | 'trend' | 'categories' | 'changes'
 
+export type Profile = 'personal' | 'unrest' | 'radiation' | 'travel'
+
 export interface Preferences {
+  profile: Profile
+  profileFilters: Partial<Record<Profile, string[]>>
   locale: Locale
   theme: Theme
   scope: Scope

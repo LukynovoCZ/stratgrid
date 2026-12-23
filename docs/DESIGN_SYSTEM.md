@@ -2,6 +2,8 @@
 
 The interface uses a compact analytical layout. A desktop navigation rail exposes the full platform and a mobile dialog holds the same destinations. The default view anchors the visitor in Czechia, then gives them the source state, four summary metrics, a geographic view, and an event list.
 
+The mode bar uses pressed buttons to switch category sets. Weather and traffic are hidden initially in the personal view. Travel enables both. The radiation mode uses the numeric map. Changes persist independently, and affected sections link back to the personal view. A stale snapshot displays its successful collection time and a source link. The media table keeps topic names as row headings at mobile widths. Read controls use a check, a state label, and a distinct fill.
+
 ## Identity
 
 The original symbol uses an S-like route through four data nodes and a coordinate cross. The SVG variants use a dark, light, and monochrome colour scheme. The manifest references padded 192 px and 512 px PNG assets. The mark intentionally has no institutional seal, state emblem, or military insignia. [Brand assets](../frontend/public/brand/)

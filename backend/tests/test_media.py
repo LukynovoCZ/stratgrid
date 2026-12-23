@@ -204,3 +204,82 @@ def test_saxon_radio_guid_deduplication_across_publishers(monkeypatch):
     snapshot = produce(State(), NOW, transport=httpx.MockTransport(reply), check_accreditation=False)
     assert len(snapshot.media) == 3
     assert sum(m.topics[0].id == "knife-attack" for m in snapshot.media) == 1
+
+
+@pytest.mark.parametrize(("source", "headline", "expected"), [
+    ("kurzy-news", "Požár v Praze, zranění a výpadek proudu", [
+        ("Praha", "Prague"), ("Zranění", "Injuries"), ("Zásobování elektřinou", "Power supply"),
+    ]),
+    ("radio-dresden", "Messerangriff in Görlitz, Mann festgenommen", [
+        ("Zhořelec", "Görlitz"), ("Zadržení", "Detention"),
+    ]),
+    ("berlin-police", "Ermittlungen nach Schüssen in Berlin", [
+        ("Vyšetřování", "Investigation"), ("Berlín", "Berlin"),
+    ]),
+    ("global-voices-europe", "Peace talks in Warsaw on ceasefire in Kyiv", [
+        ("Mírová jednání", "Peace talks"), ("Varšava", "Warsaw"), ("Příměří", "Ceasefire"),
+    ]),
+    ("radio-dresden", "Unwetterwarnung in Sachsen-Anhalt", []),
+    ("kurzy-news", "Evakuace a kyberútok v Libereckém kraji", [("Liberecký kraj", "Liberec Region")]),
+])
+def test_controlled_context_is_bilingual_ordered_and_bounded(source, headline, expected):
+    body = feed(item(headline, "/test/", description="More in Moscow, Berlin and Prague"))
+    match, = parse_media(body, SOURCE[source], NOW).matches
+    assert [(label.cs, label.en) for label in match.context] == expected
+
+
+def test_context_does_not_add_claims_copy_raw_text_or_infer_places_from_sources():
+    source = SOURCE["radio-dresden"]
+    headline = "Messerangriff: PRIVATE_NAME Beispielstraße 123"
+    article, = parse_media(feed(item(headline, "/test/")), source, NOW).matches
+    assert article.context == [] and article.countries == []
+    assert "PRIVATE_NAME" not in article.model_dump_json()
+    assert parse_media(feed(item("Ermittlungen in Berlin", "/test/")), source, NOW).matches == []
+    corrected, = parse_media(feed(item("Messerangriff in Dresden bei Dresden", "/test/")), source, NOW).matches
+    assert [label.en for label in corrected.context] == ["Dresden"]
+    assert corrected.id == article.id and corrected.topics == article.topics
+
+    old = corrected.model_dump(exclude={"context"})
+    assert type(corrected).model_validate(old).context == []
+    for invalid in [[{"cs": "a"}], [{"cs": "a", "en": "x", "extra": 1}], [{"cs": "a", "en": ""}],
+                    [{"cs": "x", "en": "<script>"}], [{"cs": "a", "en": "word"}] * 4]:
+        with pytest.raises(ValidationError):
+            type(corrected).model_validate({**old, "context": invalid})
+
+
+def test_city_name_alone_does_not_imply_nuclear_risk():
+    source = SOURCE["ukrainska-pravda"]
+    url = "/eng/news/2026/12/21/1000001/"
+    headline = "Russian attacks in Zaporizhzhia"
+    entry, = parse_media(feed(item(headline, url)), source, NOW).matches
+    assert [label.en for label in entry.context] == ["Zaporizhzhia"]
+    assert [topic.id for topic in entry.topics] == ["defence"]
+    plant, = parse_media(feed(item("Zaporizhzhia NPP loses power supply", url)), source, NOW).matches
+    assert "nuclear" in {topic.id for topic in plant.topics}
+
+
+def test_media_upgrade_refreshes_the_feed_once_without_ignoring_the_poll_interval(monkeypatch):
+    only_sources(monkeypatch, "kurzy-news")
+    calls = []
+
+    def respond(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        calls.append(request.headers.get("if-none-match"))
+        if calls[-1]:
+            return httpx.Response(304)
+        return httpx.Response(200, content=feed(item("Požár v Praze")), headers={"etag": '"same"'})
+
+    state = State()
+
+    def collect_at(minutes):
+        return produce(state, NOW + timedelta(minutes=minutes), transport=httpx.MockTransport(respond),
+                       check_accreditation=False)
+
+    collect_at(0)
+    state.cache["kurzy-news"].media_revision = None
+    state.media["kurzy-news"][0].context = []
+    assert collect_at(2).status.metrics.attempted == 0
+    assert collect_at(31).media[0].context[0].cs == "Praha"
+    assert collect_at(62).status.metrics.not_modified == 1
+    assert calls == [None, None, '"same"']

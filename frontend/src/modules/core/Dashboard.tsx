@@ -1,3 +1,4 @@
+import { MediaPreview } from '../media/MediaRows'
 import { Activity, ArrowRight, CalendarDays, CircleHelp, ClipboardList, CloudSun, Database, LineChart, ListFilter, Newspaper, Radar, Route, ShieldAlert, TrendingUp } from 'lucide-react'
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react'
 import { Modal } from '../../components/Dialog'
@@ -8,6 +9,8 @@ import { Empty, EventTime, LinkAction, PageHeading, PanelHeading, ScopeShortcuts
 import { scopeLabels } from '../../config/navigation'
 import { routeLink } from '../../hooks/useRoute'
 import { currentAlert, hour, millis, number, publishedTime, scopedEvents, scopeIncludes, statusFresh, time } from '../../services/data'
+import { CoverageLinks } from '../../components/SourceChecks'
+import { sourcesToCheck } from '../../services/sourceHealth'
 import { TrendChart } from './TrendChart'
 import { coverageSurges } from '../../services/coverage'
 import type { Dataset, PublicConfiguration, Scope } from '../../types/data'
@@ -78,6 +81,7 @@ export function Dashboard({ data, configuration, forcedScope }: { data: Dataset;
     (millis(publishedTime(right)) || 0) - (millis(publishedTime(left)) || 0)).slice(0, 5)
   const status = data.status
   const fresh = statusFresh(status, now)
+  const issues = sourcesToCheck(data, now)
   const weatherHidden = preferences.hiddenCategories.includes('weather-warnings')
   const relevantWarn = data.sources.filter(source => source.connector === 'enabled' &&
     (source.method === 'cap-directory' || source.method === 'meteoalarm-atom') &&
@@ -110,11 +114,14 @@ export function Dashboard({ data, configuration, forcedScope }: { data: Dataset;
       <Metric title={t('activeAlerts')} value={warningsFresh && !weatherHidden ? number(active.length, locale) : '—'}
         description={alertHint}
         icon={<ShieldAlert size={18} />} color="amber" href={routeLink('alerts', scopeParameters)} />
-      <Metric title={t('activeSources')} value={status.healthy_connectors + ' / ' + status.active_connectors}
-        description={fresh ? t('sourceHint') : text('Při posledním sběru', 'At last collection')} icon={<Database size={17} />} color={fresh ? 'green' : 'neutral'} href={routeLink('sources')} />
+      <Metric title={t('activeSources')} value={(status.active_connectors - issues.length) + ' / ' + status.active_connectors}
+        description={issues.length ? text('K prověření · ', 'Needs review · ') + issues.length : fresh ? t('sourceHint') : t('dataStale')}
+        icon={<Database size={17} />} color={!fresh ? 'neutral' : issues.length ? 'amber' : 'green'}
+        href={routeLink('sources', issues.length ? { filter: 'issues' } : undefined)} />
       <Metric title={t('situation')} value={status.risk_assessment} description={t('insufficient')}
         icon={<CircleHelp size={18} />} color="neutral" href={routeLink('methods')} />
     </div>
+    <CoverageLinks issues={issues} scope={scope} />
     {surges.length > 0 && <section className="panel coverage-surge-panel">
       <PanelHeading title={text('Výrazný nárůst pokrytí', 'Rapid increase in coverage')} icon={<TrendingUp size={18} />} />
       <ul>{surges.map(({ event, recent, previous }) => <li key={event.event_id}>
@@ -135,6 +142,7 @@ export function Dashboard({ data, configuration, forcedScope }: { data: Dataset;
         <div className="panel-footer-link"><LinkAction href={routeLink('news', { scope, period: '0', favorites: '1' })}>{t('allNews')}</LinkAction></div>
       </section>}
     </div>}
+    {modules.has('news') && <MediaPreview data={data} scope={scope} />}
     {(modules.has('brief') || modules.has('trend')) && <div className="overview-grid second-grid">
       {modules.has('brief') && <section className="panel brief-preview">
         <PanelHeading title={t('dailyBrief')} icon={<ClipboardList size={18} />}>

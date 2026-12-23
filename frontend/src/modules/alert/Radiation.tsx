@@ -2,6 +2,7 @@ import { Radiation } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useUi } from '../../components/context'
 import { CountrySelect, Empty, EventTime, LinkAction, PageHeading, PanelHeading, SourceLink } from '../../components/Ui'
+import { CheckLinks } from '../../components/SourceChecks'
 import { EventRows } from '../../components/EventRows'
 import { routeLink } from '../../hooks/useRoute'
 import { countryName, europeanCountries, hour, millis } from '../../services/data'
@@ -71,8 +72,11 @@ export function RadiationReadings({ stations, failed, sources, selectedId, onSel
     <div>
       <p>{text('U stanice je uveden typ měření, čas odečtu a zdroj. Po výběru stanice se zobrazí průběh za 24 hodin.',
         'Each station shows the statistic, observation time and source. Select a station for its 24-hour history.')}</p>
-      {failed && <p role="status">{text('Aktualizace se nezdařila. U dostupných údajů zkontroluj čas měření.',
-        'The refresh failed. Check the observation times on any available readings.')}</p>}
+      {failed && <p role="status" className="source-checks">
+        {text('Aktualizace se nezdařila. U dostupných údajů zkontroluj čas měření.',
+          'The refresh failed. Check the observation times on any available readings.')}
+        <CheckLinks links={['monras', 'suro', 'paa']} />
+      </p>}
       {stations && <p>{text('Stanice s měřením za poslední 3 hodiny', 'Stations reporting in the past 3 hours')} · {available} / {stations.length}</p>}
       {coincident && <p className="notice" role="status"><Radiation size={18} aria-hidden="true" />
         {text('Souběžná odchylka na více stanicích k ověření. Příčina je neznámá.',

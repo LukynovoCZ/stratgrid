@@ -55,6 +55,18 @@ The official SÚJB RSS is polled for nuclear and radiological safety notices. Th
 - Research on strategic nuclear risk and political rhetoric. [SIPRI Yearbook](https://www.sipri.org/media/press-release/2026/increasing-focus-nuclear-weapons-amid-heightened-escalation-risks-new-sipri-yearbook-out-now)
 - Example of a regulator stating what domestic monitors observed while foreign claims remained unverified. [SÚJB on Sarov](https://sujb.gov.cz/aktualne/detail/aktualni-informace-k-udalosti-v-jadernem-vyzkumnem-centru-v-ruskem-sarove)
 
+## Automated media monitoring
+
+The `media-rss` connectors inspect dated RSS entries and publish original topic labels with attribution and direct links. Article pages are never requested by these connectors. Each entry in the [registry](config/sources.yaml) specifies allowed hosts, polling interval, maximum content age, terms and usage limits.
+
+| Coverage | Automated publishers | Conditions |
+| --- | --- | --- |
+| Czechia | [Kurzy.cz, Politics and Events](https://www.kurzy.cz/rss/zpravy-podminky-prebirani.htm) and [Záchranná služba, Ondřej Franěk](https://zachrannasluzba.cz/) | Kurzy.cz publishes under CC BY 4.0 with feed-specific terms. Záchranná služba uses [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Review this connector before any commercial deployment. |
+| Germany | Radio [Dresden](https://www.radiodresden.de/impressum/), [Leipzig](https://www.radioleipzig.de/impressum/), [Chemnitz](https://www.radiochemnitz.de/impressum/), [Lausitz](https://www.radiolausitz.de/impressum/) and [Polizei Berlin](https://www.berlin.de/polizei/allgemeine-seiten/artikel.40141.php) | Individual links for the shared Saxon radio network. Attribute Berlin police releases to the issuing institution and expose them separately with the institution filter. |
+| Europe | Global Voices in Europe and [Ukrainska Pravda](https://www.pravda.com.ua/eng/) | Global Voices uses [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) with exceptions for separate credits. Use only English news links for Ukrainska Pravda, excluding entries with Interfax or promoted credits. |
+
+The full directory includes manually accessible outlets such as Týdeník policie, Krimi-Plzeň, POŽÁRY.cz, Novinky.cz, investigace.cz, n-tv Panorama, netzpolitik.org, BBC News Europe, EUobserver, RFE/RL, European Pravda and Ukrinform. The UI distinguishes these links from regularly polled feeds. For missing or stale data use the source homepage and the section-specific alternatives. An alternative link does not change the original source's status.
+
 ## Violent crime monitoring
 
 | View | Newsrooms for editorial review | Primary sources for verification |
@@ -63,7 +75,7 @@ The official SÚJB RSS is polled for nuclear and radiological safety notices. Th
 | Germany | ARD tagesschau, with originating stations identified, and MDR for Saxony, Saxony-Anhalt and Thuringia | Berlin Police and Bavarian Police. The Bavarian Schwaben Süd/West feed was accessible on 1 December 2026. |
 | Europe | Reuters Europe, Euronews, and the international desks of ČT24 and iROZHLAS | The competent police, prosecutor, or municipality for the country where the event occurred |
 
-The first release uses manually reviewed links, original short summaries and coarse geography in `config/editorial.json`. RSS and syndication permissions must be checked before enabling automatic ingestion. The evidence includes the source URL and publication time when supplied. Assign the actual evidence origin when known, including an agency or official statement behind a newsroom's republished facts. Leave the origin unknown when it cannot be established. [Czech Police](https://policie.gov.cz/) · [tagesschau RSS terms](https://www.tagesschau.de/infoservices/rssfeeds) · [MDR](https://www.mdr.de/nachrichten) · [Bavarian Police terms](https://www.polizei.bayern.de/wir-ueber-uns/impressum/index.html) · [Reuters Europe](https://www.reuters.com/world/europe/) · [Euronews](https://www.euronews.com/news/europe)
+The incident archive uses manually reviewed links, original short summaries and coarse geography in `config/editorial.json`. RSS and syndication permissions must be checked before enabling automatic ingestion. The evidence includes the source URL and publication time when supplied. Assign the actual evidence origin when known, including an agency or official statement behind a newsroom's republished facts. Leave the origin unknown when it cannot be established. [Czech Police](https://policie.gov.cz/) · [tagesschau RSS terms](https://www.tagesschau.de/infoservices/rssfeeds) · [MDR](https://www.mdr.de/nachrichten) · [Bavarian Police terms](https://www.polizei.bayern.de/wir-ueber-uns/impressum/index.html) · [Reuters Europe](https://www.reuters.com/world/europe/) · [Euronews](https://www.euronews.com/news/europe)
 
 The SZS view checks the public Ministry of the Interior accreditation directory every 14 days. It retains the last valid directory link on failure and records detected document or URL changes. The state contains a document hash and timestamps. The PDF and its contents stay with the Ministry. [Ministry publication](https://mv.gov.cz/zakon-o-nakladani-se-zbranemi-v-nekt-pripadech-ovlivnujicich-vnitrni-poradek-nebo-bezpecnost-cr)
 

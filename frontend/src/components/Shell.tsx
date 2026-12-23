@@ -2,6 +2,7 @@ import { Activity, Database, Menu, Moon, RefreshCw, Search, Sun } from 'lucide-r
 import { useEffect, useState, type ReactNode } from 'react'
 import { navigation, routes, type Route } from '../config/navigation'
 import { routeLink } from '../hooks/useRoute'
+import { sourcesToCheck } from '../services/sourceHealth'
 import { asset, statusFresh, time } from '../services/data'
 import type { Dataset } from '../types/data'
 import { useUi } from './context'
@@ -42,7 +43,8 @@ export function Shell({ children, route, data, failed, checking, lastCheck, onRe
   const refreshLabel = text('Zkontrolovat aktualizace', 'Check for updates')
   const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'
   const fresh = statusFresh(data?.status, now) && !failed
-  const full = fresh && data?.status.healthy_connectors === data?.status.active_connectors
+  const issues = data && sourcesToCheck(data, now).length
+  const full = fresh && !issues
   const status = !data && !failed ? t('loading') : !last ? t('dataUnavailable') : !fresh ? t('dataStale') : full ? t('dataOnline') : t('dataPartial')
   const toggleTheme = () => update({ theme: preferences.theme === 'dark' ? 'light' : 'dark' })
 
@@ -62,7 +64,7 @@ export function Shell({ children, route, data, failed, checking, lastCheck, onRe
     <img width="42" height="42" src={asset(preferences.theme === 'dark' ? 'brand/logo.svg' : 'brand/logo-light.svg')} alt="" />
     <div><strong>STRATGRID</strong><span>{text('Situační zpravodajství', 'Situational intelligence')}</span></div>
   </a>
-  const statusPill = <a href={routeLink('sources')} className={'live-status ' + (full ? 'live-good' : 'live-neutral')} title={status}>
+  const statusPill = <a href={routeLink('sources', issues ? { filter: 'issues' } : undefined)} className={'live-status ' + (full ? 'live-good' : 'live-neutral')} title={status}>
     <span aria-hidden="true" />{status}
   </a>
 
@@ -111,9 +113,13 @@ export function Shell({ children, route, data, failed, checking, lastCheck, onRe
         <Clock compact />
       </div>
       <main id="main" className="main-content" tabIndex={-1}>
-        {failed && data && <div role="status" className="notice">{text(
-          'Aktualizace se nezdařila. Zobrazuji poslední uložená data z ',
-          'Refresh failed. Showing the saved snapshot from ')}{time(data.status.generated_at, locale)}.</div>}
+        {failed && data && <div role="status" className="notice source-notice">
+          <span>{text('Aktualizace se nezdařila. Zobrazuji poslední uložená data z ',
+            'Refresh failed. Showing the saved snapshot from ')}{time(data.status.generated_at, locale)}.</span>
+          <a className="text-link" href={routeLink('sources', { filter: 'enabled' })}>
+            {text('Otevřít odkazy na zdroje', 'View source links')}
+          </a>
+        </div>}
         <div className="refresh-result" role="status">
           {checking ? t('loading') : checked ? text('Kontrola dokončena', 'Check complete') : ''}
         </div>

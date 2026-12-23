@@ -1,5 +1,6 @@
 import { BarChart3, CalendarRange, History } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { sourceStatusLink } from '../../services/sourceHealth'
 import { useUi } from '../../components/context'
 import { useGeographicFilter } from '../../hooks/useGeographicFilter'
 import { EventRows } from '../../components/EventRows'
@@ -21,7 +22,7 @@ const germanStates: Record<string, [string, string]> = {
 }
 
 export function Trends({ data }: { data: Dataset }) {
-  const { locale, preferences, t, text } = useUi()
+  const { locale, preferences, t, text, now } = useUi()
   const area = useGeographicFilter(preferences.scope)
   const [period, setPeriod] = useState<number>(preferences.period)
   const { scope, country } = area
@@ -91,7 +92,10 @@ export function Trends({ data }: { data: Dataset }) {
           <div><dt>{text('Zvolené období', 'Selected period')}</dt><dd>{number(current.length, locale)}</dd></div>
           <div><dt>{t('comparisonPrevious')}</dt><dd>{number(previous, locale)}</dd></div>
           <div><dt>{text('Sběr zahájen', 'Collection started')}</dt><dd><EventTime value={data.statistics.collection_started_at} /></dd></div>
-          <div><dt>{t('activeSources')}</dt><dd>{data.status.healthy_connectors} / {data.status.active_connectors}</dd></div>
+          <div><dt>{t('activeSources')}</dt><dd>
+            {data.status.healthy_connectors} / {data.status.active_connectors}{' · '}
+            <a className="text-link" href={sourceStatusLink(data, now)}>{text('Ověřit zdroje', 'Check sources')}</a>
+          </dd></div>
         </dl>
         {partial && <p className="crime-note">{text(
           'Část historie může chybět kvůli limitu archivu nebo délce sběru. Nízký počet zpráv může souviset s chybějícími daty.',

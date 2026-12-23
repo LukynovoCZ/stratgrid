@@ -573,15 +573,22 @@ sources:
     short_name: Polizei Berlin
     type: primary
     homepage: https://www.berlin.de/polizei/polizeimeldungen/
-    method: manual
+    endpoint: https://www.berlin.de/polizei/polizeimeldungen/index.php/rss
+    method: media-rss
     languages: [de]
     coverage: [DE]
-    monitoring_topics: [violent-crime]
-    usage: Reviewed police press releases. Publish original summaries with coarse location and direct evidence links.
-    connector: link_only
+    monitoring_topics: [violent-crime, media]
+    usage: Berlin Police press releases. Show attributable topic matches and link to individual releases.
+    terms_url: https://www.berlin.de/polizei/allgemeine-seiten/artikel.40141.php
+    license: Press releases with attribution to Polizei Berlin.
+    connector: enabled
     source_trust: authoritative
     origin_group: berlin-police
     country: DE
+    update_target_minutes: 30
+    content_max_age_hours: 96
+    allowed_hosts: [www.berlin.de]
+    endpoint_checked_at: 2026-12-22T22:04:00Z
   - id: krakow-city
     name: Miasto Kraków
     short_name: Město Krakov
@@ -736,3 +743,303 @@ sources:
     country: CZ
     allowed_hosts: [lod.tamtamresearch.com]
     endpoint_checked_at: 2026-11-30T09:28:00Z
+  - id: kurzy-news
+    name: Kurzy.cz – Politika a události
+    short_name: Kurzy.cz
+    type: secondary
+    homepage: https://zpravy.kurzy.cz/politika/
+    endpoint: https://www.kurzy.cz/zpravy/util/forext.dat?type=rss&col=ptPolitika
+    method: media-rss
+    languages: [cs]
+    coverage: [CZ]
+    monitoring_topics: [media, violent-crime, nuclear-safety]
+    update_target_minutes: 30
+    content_max_age_hours: 36
+    allowed_hosts: [www.kurzy.cz, zpravy.kurzy.cz]
+    terms_url: https://www.kurzy.cz/rss/zpravy-podminky-prebirani.htm
+    usage: Attributed links to the publisher. STRATGRID generates topic labels. Mixed syndication, origins may overlap.
+    license: CC BY 4.0 for headlines, short leads and direct links within the publisher's terms.
+    connector: enabled
+    source_trust: attributed
+    endpoint_checked_at: 2026-12-22T22:02:00Z
+  - id: zachranna-sluzba
+    name: Záchranná služba – Ondřej Franěk
+    short_name: Záchranná služba
+    type: secondary
+    homepage: https://zachrannasluzba.cz/
+    endpoint: https://zachrannasluzba.cz/feed/
+    method: media-rss
+    languages: [cs]
+    coverage: [CZ]
+    monitoring_topics: [media, preparedness]
+    update_target_minutes: 720
+    content_max_age_hours: 720
+    allowed_hosts: [zachrannasluzba.cz]
+    terms_url: https://creativecommons.org/licenses/by-nc/4.0/
+    usage: Noncommercial monitoring of emergency medicine and preparedness. Link to the article and credit the publisher. STRATGRID produces its own topic labels.
+    license: CC BY-NC 4.0. Review before commercial use.
+    connector: enabled
+    source_trust: attributed
+    endpoint_checked_at: 2026-12-22T22:04:00Z
+  - id: radio-dresden
+    name: Radio Dresden – Lokalnachrichten
+    short_name: Radio Dresden
+    type: secondary
+    homepage: https://www.radiodresden.de/
+    endpoint: https://www.radiodresden.de/rss/lokalnachrichten/
+    method: media-rss
+    languages: [de]
+    coverage: [DE]
+    monitoring_topics: [media, violent-crime]
+    update_target_minutes: 60
+    content_max_age_hours: 72
+    allowed_hosts: [www.radiodresden.de]
+    terms_url: https://www.radiodresden.de/impressum/
+    usage: Links to individual stories with original topic labels only. No copying or storing publisher text.
+    license: Individual links permitted. Content reuse requires written permission.
+    origin_group: sachsen-funkpaket
+    connector: enabled
+    source_trust: attributed
+    endpoint_checked_at: 2026-12-22T22:05:00Z
+  - id: radio-leipzig
+    name: Radio Leipzig – Lokalnachrichten
+    short_name: Radio Leipzig
+    type: secondary
+    homepage: https://www.radioleipzig.de/
+    endpoint: https://www.radioleipzig.de/rss/lokalnachrichten/
+    method: media-rss
+    languages: [de]
+    coverage: [DE]
+    monitoring_topics: [media, violent-crime]
+    update_target_minutes: 60
+    content_max_age_hours: 72
+    allowed_hosts: [www.radioleipzig.de]
+    terms_url: https://www.radioleipzig.de/impressum/
+    usage: Links to individual stories with original topic labels only. No copying or storing publisher text.
+    license: Individual links permitted. Content reuse requires written permission.
+    origin_group: sachsen-funkpaket
+    connector: enabled
+    source_trust: attributed
+    endpoint_checked_at: 2026-12-22T22:05:00Z
+  - id: radio-chemnitz
+    name: Radio Chemnitz – Lokalnachrichten
+    short_name: Radio Chemnitz
+    type: secondary
+    homepage: https://www.radiochemnitz.de/
+    endpoint: https://www.radiochemnitz.de/rss/lokalnachrichten/
+    method: media-rss
+    languages: [de]
+    coverage: [DE]
+    monitoring_topics: [media, violent-crime]
+    update_target_minutes: 60
+    content_max_age_hours: 72
+    allowed_hosts: [www.radiochemnitz.de]
+    terms_url: https://www.radiochemnitz.de/impressum/
+    usage: Links to individual stories with original topic labels only. No copying or storing publisher text.
+    license: Individual links permitted. Content reuse requires written permission.
+    origin_group: sachsen-funkpaket
+    connector: enabled
+    source_trust: attributed
+    endpoint_checked_at: 2026-12-22T22:05:00Z
+  - id: radio-lausitz
+    name: Radio Lausitz – Lokalnachrichten
+    short_name: Radio Lausitz
+    type: secondary
+    homepage: https://www.radiolausitz.de/
+    endpoint: https://www.radiolausitz.de/rss/lokalnachrichten/
+    method: media-rss
+    languages: [de]
+    coverage: [DE]
+    monitoring_topics: [media, violent-crime]
+    update_target_minutes: 60
+    content_max_age_hours: 72
+    allowed_hosts: [www.radiolausitz.de]
+    terms_url: https://www.radiolausitz.de/impressum/
+    usage: Links to individual stories with original topic labels only. No copying or storing publisher text.
+    license: Individual links permitted. Content reuse requires written permission.
+    origin_group: sachsen-funkpaket
+    connector: enabled
+    source_trust: attributed
+    endpoint_checked_at: 2026-12-22T22:05:00Z
+  - id: global-voices-europe
+    name: Global Voices – Eastern, Central and Western Europe
+    short_name: Global Voices
+    type: secondary
+    homepage: https://globalvoices.org/-/world/western-europe,eastern-central-europe/
+    endpoint: https://globalvoices.org/-/world/western-europe,eastern-central-europe/feed/
+    method: media-rss
+    languages: [en]
+    coverage: [EU]
+    monitoring_topics: [media, violent-crime, hybrid-threats]
+    update_target_minutes: 360
+    content_max_age_hours: 336
+    allowed_hosts: [globalvoices.org]
+    terms_url: https://creativecommons.org/licenses/by/3.0/
+    usage: Link to original reporting and commentary. Topic labels by STRATGRID. No republication of articles or third-party material.
+    license: CC BY 3.0 except where separately credited.
+    connector: enabled
+    source_trust: attributed
+    endpoint_checked_at: 2026-12-22T22:02:00Z
+  - id: ukrainska-pravda
+    name: Ukrainska Pravda – English news
+    short_name: Ukrainska Pravda
+    type: secondary
+    homepage: https://www.pravda.com.ua/eng/
+    endpoint: https://www.pravda.com.ua/eng/rss/
+    method: media-rss
+    languages: [en]
+    coverage: [UA, EU]
+    monitoring_topics: [media, nuclear-safety, defence]
+    update_target_minutes: 60
+    content_max_age_hours: 36
+    allowed_hosts: [www.pravda.com.ua]
+    terms_url: https://www.pravda.com.ua/eng/
+    usage: Attributed links to news articles. No excerpts or images. Exclude items referencing Interfax-Ukraine.
+    license: Link to Ukrainska Pravda. Third-party material excluded.
+    connector: enabled
+    source_trust: attributed
+    endpoint_checked_at: 2026-12-22T22:05:00Z
+  - id: tydenik-policie
+    name: Týdeník policie
+    short_name: Týdeník policie
+    type: secondary
+    homepage: https://tydenikpolicie.cz/
+    method: manual
+    languages: [cs]
+    coverage: [CZ]
+    monitoring_topics: [media, violent-crime]
+    usage: Direct link for human review. No automatic ingestion or republication.
+    connector: link_only
+    source_trust: attributed
+  - id: krimi-plzen
+    name: Krimi-Plzeň
+    short_name: Krimi-Plzeň
+    type: secondary
+    homepage: https://www.krimi-plzen.cz/
+    method: manual
+    languages: [cs]
+    coverage: [CZ]
+    monitoring_topics: [media, violent-crime]
+    usage: Direct link for human review. No automatic ingestion or republication.
+    connector: link_only
+    source_trust: attributed
+  - id: pozary-cz
+    name: POŽÁRY.cz
+    short_name: POŽÁRY.cz
+    type: secondary
+    homepage: https://www.pozary.cz/
+    method: manual
+    languages: [cs]
+    coverage: [CZ]
+    monitoring_topics: [media]
+    usage: Direct link for human review. No automatic ingestion or republication.
+    connector: link_only
+    source_trust: attributed
+  - id: investigace-cz
+    name: investigace.cz
+    short_name: investigace.cz
+    type: secondary
+    homepage: https://www.investigace.cz/
+    method: manual
+    languages: [cs]
+    coverage: [CZ]
+    monitoring_topics: [media, violent-crime]
+    usage: Direct link for human review. No automatic ingestion or republication.
+    connector: link_only
+    source_trust: attributed
+  - id: novinky
+    name: Novinky.cz
+    short_name: Novinky.cz
+    type: secondary
+    homepage: https://www.novinky.cz/
+    method: manual
+    languages: [cs]
+    coverage: [CZ]
+    monitoring_topics: [media, violent-crime]
+    usage: Direct link for human review. No automatic ingestion or republication.
+    connector: link_only
+    source_trust: attributed
+  - id: ntv-panorama
+    name: n-tv Panorama
+    short_name: n-tv Panorama
+    type: secondary
+    homepage: https://www.n-tv.de/panorama/
+    method: manual
+    languages: [de]
+    coverage: [DE]
+    monitoring_topics: [media, violent-crime]
+    usage: Direct link for human review. No automatic ingestion or republication.
+    connector: link_only
+    source_trust: attributed
+  - id: bbc-europe
+    name: BBC News Europe
+    short_name: BBC News Europe
+    type: secondary
+    homepage: https://www.bbc.com/news/world/europe
+    method: manual
+    languages: [en]
+    coverage: [EU]
+    monitoring_topics: [media, violent-crime]
+    usage: Direct link for human review. No automatic ingestion or republication.
+    connector: link_only
+    source_trust: attributed
+  - id: euobserver
+    name: EUobserver
+    short_name: EUobserver
+    type: secondary
+    homepage: https://euobserver.com/
+    method: manual
+    languages: [en]
+    coverage: [EU]
+    monitoring_topics: [media]
+    usage: Direct link for human review. No automatic ingestion or republication.
+    connector: link_only
+    source_trust: attributed
+  - id: rferl-europe
+    name: Radio Free Europe / Radio Liberty
+    short_name: Radio Free Europe / Radio Liberty
+    type: secondary
+    homepage: https://www.rferl.org/
+    method: manual
+    languages: [en]
+    coverage: [EU]
+    monitoring_topics: [media]
+    usage: Direct link for human review. No automatic ingestion or republication.
+    connector: link_only
+    source_trust: attributed
+  - id: european-pravda
+    name: European Pravda
+    short_name: European Pravda
+    type: secondary
+    homepage: https://www.eurointegration.com.ua/eng/
+    method: manual
+    languages: [en]
+    coverage: [EU]
+    monitoring_topics: [media]
+    usage: Direct link for human review. No automatic ingestion or republication.
+    connector: link_only
+    source_trust: attributed
+  - id: ukrinform
+    name: Ukrinform
+    short_name: Ukrinform
+    type: secondary
+    homepage: https://www.ukrinform.net/
+    method: manual
+    languages: [en]
+    coverage: [EU]
+    monitoring_topics: [media]
+    usage: Direct link for human review. No automatic ingestion or republication.
+    connector: link_only
+    source_trust: attributed
+  - id: netzpolitik
+    name: netzpolitik.org
+    short_name: netzpolitik.org
+    type: secondary
+    homepage: https://netzpolitik.org/
+    method: manual
+    languages: [de]
+    coverage: [DE]
+    monitoring_topics: [media]
+    usage: Direct link for human review. No automatic ingestion or republication.
+    connector: link_only
+    source_trust: attributed

@@ -1,0 +1,27 @@
+.source-checks, .source-check-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.source-checks { font-size: 12px; color: var(--muted); }
+.source-checks strong { color: var(--soft); }
+.source-check-links .text-link, .source-checks > .text-link { min-height: 28px; }
+.empty .source-checks { justify-content: center; padding: 5px 8px; }
+.empty .source-check-links { justify-content: center; }
+.source-notice { flex-wrap: wrap; }
+.source-notice > div { flex: 1 1 220px; min-width: 0; }
+.source-issues-summary { padding: 8px 16px; border-top: 1px solid var(--border); }
+.source-issue > .source-checks { grid-column: 1 / -1; }
+.source-check-detail { margin: 10px 0; padding: 8px 12px; background: var(--elevated); border-radius: 6px; }
+.source-check-detail .text-link { min-height: 30px; }
+.source-checks .source-issue-caption { color: var(--amber); }
+
+.dashboard .coverage-links {
+  margin: -5px 0 12px;
+  padding: 3px 12px;
+  border-left: 2px solid var(--amber);
+  background: var(--surface);
+}

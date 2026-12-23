@@ -408,6 +408,8 @@ def test_collection_keeps_last_good_records_on_source_failure_and_uses_etag(monk
     monkeypatch.setattr("backend.collectors.http.sleep", lambda _: None)
     state = State()
     error = False
+    enabled = [source for source in SOURCES if source.connector == "enabled"]
+    media_feeds = {str(source.endpoint) for source in enabled if source.method == "media-rss"}
 
     def reply(request):
         path = str(request.url)
@@ -415,6 +417,10 @@ def test_collection_keeps_last_good_records_on_source_failure_and_uses_etag(monk
             if request.url.host == "www.imis.bfs.de":
                 return httpx.Response(403)
             return httpx.Response(404)
+        if path in media_feeds:
+            return httpx.Response(200, content=b"""<rss version="2.0"><channel><title>Press</title>
+                <item><title>Regional calendar</title><link>/example</link>
+                <pubDate>Sun, 29 Nov 2026 15:00:00 GMT</pubDate></item></channel></rss>""")
         if request.url.host == "www.imis.bfs.de":
             return httpx.Response(200, json=bfs_fixture(NOW))
         if request.url.host == "monitoring.paa.gov.pl":
@@ -448,16 +454,16 @@ def test_collection_keeps_last_good_records_on_source_failure_and_uses_etag(monk
 
     transport = httpx.MockTransport(reply)
     first = produce(state, NOW, transport=transport)
-    assert first.status.healthy_connectors == 11
+    assert first.status.healthy_connectors == len(enabled)
     assert {row.country for row in first.radiation} == {"DE", "PL", "CZ", "FI"}
     assert first.radiation_history["sujb-monras:1000"] == [(NOW, 0.12)]
     assert first.radiation_daily[0].country == "RU" and not any(event.sources[0].source_id == "bfs-odl" for event in first.events)
     assert any(is_active(alert, NOW) for alert in first.alerts)
     error = True
     second = produce(state, NOW + timedelta(minutes=31), transport=transport)
-    assert second.status.healthy_connectors == 10
+    assert second.status.healthy_connectors == len(enabled) - 1
     assert second.status.metrics.not_modified == 2
-    assert second.statistics.coverage_daily[-1].healthy == 10
+    assert second.statistics.coverage_daily[-1].healthy == len(enabled) - 1
     assert second.statistics.windows[0].by_region["CZ020"] == 2
     gdacs_status = next(source for source in second.sources if source.id == "gdacs")
     assert gdacs_status.last_success_at == NOW

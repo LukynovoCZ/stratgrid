@@ -1,5 +1,6 @@
 import { BookOpen, ClipboardList, Printer } from 'lucide-react'
 import { useState } from 'react'
+import { sourceStatusLink } from '../../services/sourceHealth'
 import { useUi } from '../../components/context'
 import { NewsRows } from '../../components/EventRows'
 import { Empty, EventTime, PageHeading, PanelHeading, SourceLink } from '../../components/Ui'
@@ -18,7 +19,7 @@ const sectionTitles: Record<string, [string, string]> = {
 }
 
 export function Brief({ data }: { data: Dataset }) {
-  const { t, text } = useUi()
+  const { t, text, now } = useUi()
   const [period, setPeriod] = useState<'daily' | 'weekly'>('daily')
   const briefing = data.briefing.find(item => item.period === period)
   if (!briefing) return <><PageHeading title={t('briefing')} /><Empty /></>
@@ -43,7 +44,10 @@ export function Brief({ data }: { data: Dataset }) {
         )}</p>
         <dl className="detail-grid">
           <div><dt>{t('lastUpdate')}</dt><dd><EventTime value={briefing.last_successful_update} /></dd></div>
-          <div><dt>{t('sourceStatus')}</dt><dd>{briefing.healthy_connectors} / {briefing.total_connectors}</dd></div>
+          <div><dt>{t('sourceStatus')}</dt><dd>
+            {briefing.healthy_connectors} / {briefing.total_connectors}{' · '}
+            <a className="text-link" href={sourceStatusLink(data, now)}>{text('Ověřit zdroje', 'Check sources')}</a>
+          </dd></div>
           <div><dt>{t('activeAlerts')}</dt><dd>{briefing.active_alert_count}</dd></div>
           <div><dt>{text('Výstrahy v předchozím období', 'Warnings at the previous comparison time')}</dt><dd>{briefing.previous_alert_count}</dd></div>
         </dl>

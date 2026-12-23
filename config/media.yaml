@@ -1,0 +1,50 @@
+# Patterns are matched against case-folded, accent-free RSS titles. Order sets display priority.
+# These are topic matches. They cannot establish event locations or confirm claims.
+topics:
+  - [knife-attack, violent-crime, 'Nůž a bodná zranění', 'Knives and stab wounds', 'pobod\w*|ubodal\w*|bodn[aye]\w* (?:ran|zran)\w*|(?:utok\w*|napadl\w*|ohroz\w*|vyhroz\w*) .{0,32}noz(?:em|i)|messer(?:attack|angriff|stich|stecherei)\w*|(?:mit |durch )?(?:einem )?messer (?:verletzt|bedroht|angegriffen)|erstoch\w*|niedergestoch\w*|stichverletz\w*|stabb(?:ed|ing)\w*|knife (?:crime|attack\w*)']
+  - [firearm-attack, violent-crime, 'Střelba a střelné zbraně', 'Gunfire and firearms', 'strelb\w*|prestrel\w*|strilel\w*|postrel\w*|zastrel\w*|streln\w* zbran\w*|schuss(?:waffe|verletz|abgabe|wechsel)\w*|schuss(?:e|en)?|schiesserei\w*|angeschossen|erschossen|beschossen|shooting[s]?|gunfire|gunman|shot (?:dead|at|and injured)|firearms?']
+  - [terrorism, violent-crime, 'Terorismus', 'Terrorism', 'teroris\w*|terror(?:ism|ist|anschlag|attack|verdacht)\w*|terror attacks?|terror plot\w*']
+  - [other-violent-crime, violent-crime, 'Násilí a přepadení', 'Violence and robbery', 'vrazd\w*|prepadeni|loupez\w*|znasiln\w*|fyzick\w* napad\w*|brutaln\w* utok\w*|totungsdelikt\w*|mord(?:es|versuch\w*)?|korperverletzung\w*|raub(?:erisch\w*|uberfall)?|uberfall\w*|niedergeschlagen|vergewaltig\w*|murder\w*|homicide\w*|rape|raped|assaulted|violent assault\w*|armed robber\w*|kidnap\w*|hostages?']
+  - [nuclear, nuclear-safety, 'Jaderná a radiační bezpečnost', 'Nuclear and radiation safety', 'jadern\w*|radiacni|radioaktiv\w*|nuklear\w*|atom(?:kraftwerk|waff|bombe|test)\w*|kernkraftwerk\w*|nuclear|radiation|radioactiv\w*|zaporizhzhia|zaporozsk\w* elektrarn\w*']
+  - [cyber, cyber-security, 'Kybernetické hrozby', 'Cyber threats', 'kyber(?:utok|netick|bezpec)\w*|unik dat|hacke[rn]\w*|cyber(?:angriff|attack|security|crime|bedrohung)\w*|cyber (?:attack|threat|security)\w*|datenleck\w*|ransomware|malware|phishing|ddos|trojanizovan\w*|data breach\w*']
+  - [unrest, internal-security, 'Nepokoje a protesty', 'Unrest and protests', 'nepokoj\w*|vytrznost\w*|demonstrac\w*|protest(?:y|u|em|ech|ierende\w*|e|en|s|ers|ing)?|unruhen|ausschreitungen|krawall\w*|riot(?:s|ing)?|civil unrest']
+  - [explosion, emergencies, 'Výbuchy a nálože', 'Explosions and explosives', 'vybuch\w*|exploz\w*|vybusnin\w*|explosion\w*|explod\w*|spreng(?:satz|stoff|ten|ung)\w*|bomb(?:a|y|e|en|ing|ings|ed|s)?|blast[s]?']
+  - [fire, emergencies, 'Požáry a žhářství', 'Fires and arson', 'pozar(?:u|y|em|ech)?|zharstv\w*|horel\w*|brand(?:stiftung|anschlag|ursache)|grossbrand\w*|brandstift\w*|feuerwehr|wildfires?|arson|firefighters?|building fire|fire breaks out']
+  - [evacuation, civil-protection, 'Evakuace a varování', 'Evacuation and alerts', 'evaku\w*|evacuat\w*|luftalarm|air raid (?:warning|alert)\w*|bombendrohung\w*|bomb threat\w*']
+  - [infrastructure, infrastructure, 'Výpadky a sabotáže', 'Outages and sabotage', 'sabotaz\w*|vypadek (?:proud|elektr|site|sluz)\w*|blackout\w*|stromausfall\w*|sabotage|power (?:cut|outage|grid)\w*|critical infrastructure|kritick\w* infrastruktur\w*|kritische infrastruktur']
+  - [defence, defence, 'Ozbrojené konflikty a obrana', 'Armed conflicts and defence', 'valk[ayueo]\w*|vojensk\w*|raketov\w* utok\w*|dron\w*|ostrelovan\w*|invaz\w*|angriffskrieg\w*|luftangriff\w*|drohn\w*|raketen\w*|krieg|nato|russian attacks?|attacks? on (?:kyiv|ukraine)|air ?strike\w*|missile\w*|shelling|invasion|military|ceasefire|armed forces']
+  - [hybrid, hybrid-threats, 'Špionáž a dezinformace', 'Espionage and disinformation', 'dezinform\w*|desinformation\w*|disinformation|hybridni hrozb\w*|spionaz\w*|spionage|espionage|hybrid attacks?']
+  - [health, public-health, 'Epidemie a nákazy', 'Epidemics and outbreaks', 'epidemi\w*|pandemi\w*|nakaz\w*|outbreak\w*|seuche\w*|vogelgrippe|bird flu']
+  - [disaster, natural-hazards, 'Povodně a přírodní katastrofy', 'Floods and natural disasters', 'povod(?:en|n\w*)|zaplavy|zemetreseni|erdbeben|hochwasser\w*|uberschwemm\w*|earthquakes?|flood(?:s|ing)?|landslides?']
+  - [transport, transport, 'Dopravní nehody a omezení', 'Traffic incidents and closures', 'nehod\w*|uzavirk\w*|vykolej\w*|verkehrsunfall\w*|zugungluck\w*|entgleis\w*|derail\w*|train crash|road closure\w*']
+  - [weather, weather-warnings, 'Meteorologické výstrahy', 'Weather warnings', 'vystrah\w*|unwetterwarn\w*|storm warning\w*|weather warning\w*']
+  - [medical, preparedness, 'Zdravotnická záchranná služba', 'Emergency medical services', 'zachrann\w* sluzb\w*|zzs|lzs|resuscitac\w*|zastav\w* obehu|aplikac\w* zachranka|rettungsdienst\w*|medical emergency']
+# Exclude figurative uses without masking other topics in the same article.
+ignore_phrases:
+  - '(?:kulturn|obchodn|cenov|celn)\w* valk\w*'
+  - '(?:culture|trade|price|tariff) wars?'
+language_specific:
+  en:
+    defence: 'war'
+  de:
+    fire: 'brand|brande'
+countries:
+  CZ: 'cesk(?:o|a republika|e republi(?:ky|ce)|ou republiku|ou republikou|u|em)|v cr|czechia|czech republic|tschechien|prah[ayue]|praze|prague|prag|brn[oaue]|ostrav\w*|plzen\w*|liberec\w*|olomouc\w*|pardubick\w* kraj\w*'
+  DE: 'nemeck[oaue]|germany|deutschland\w*|berlin\w*|bavorsk[oua]|bayern|bavaria|mnichov\w*|munich|munchen|hambur[gk]\w*|dresden|drazdan\w*|leipzig|lipsk[oua]|chemnitz|lausitz|gorli(?:tz|tzer)|frankfurt|sachsen|saxony'
+  PL: 'polsk[oua]|poland|polen|warsaw|warschau|varsav\w*'
+  SK: 'slovensk[oua]|slovakia|slowakei|bratislav\w*'
+  AT: 'rakousk[oua]|austria|osterreich|viden|vidni|vienna|wien'
+  UA: 'ukrajin\w*|ukrain\w*|kyiv|kyjev\w*|kiew'
+  RU: 'rusk[oua]|russia\w*|russland\w*|moscow|moskau|moskv\w*'
+  FR: 'franci[ei]|france|frankreich|paris|pariz\w*'
+  GB: 'britani\w*|britain|united kingdom|uk|england|london|londyn\w*'
+  IT: 'itali[ei]|italy|italien|rome'
+  ES: 'spanelsko|spain|spanien|madrid'
+  BE: 'belgi[ei]|belgium|belgien|brussels|brussel|brusel\w*'
+  RS: 'srbsk[oua]|serbia\w*|serbien|belgrade'
+  HU: 'madarsk[oua]|hungary|ungarn|budapest'
+  SE: 'svedsk[oua]|sweden|schweden|stockholm'
+  FI: 'finsk[oua]|finland|finnland|helsinki'
+  NL: 'nizozemsk[oua]|netherlands|niederlande\w*|amsterdam'
+  AL: 'albanie|albani[an]\w*|albanien'
+  RO: 'rumunsk[oua]|romania\w*|rumanien'

@@ -111,6 +111,7 @@ export interface DataSource {
   default_category: string | null
   allowed_hosts: string[]
   endpoint_checked_at: string | null
+  content_max_age_hours?: number | null
   availability: Availability
   last_success_at: string | null
   data_updated_at?: string | null
@@ -205,7 +206,18 @@ export interface Briefing {
   ai_generated: false
 }
 
+export interface MediaMention {
+  id: string
+  source_id: string
+  url: string
+  published_at: string
+  topics: { id: string; category: string; name: Record<Locale, string> }[]
+  countries: string[]
+  verification_status: 'UNVERIFIED'
+}
+
 export interface Dataset {
+  media?: MediaMention[]
   schema_version: '1.0'
   events: EventRecord[]
   alerts: AlertRecord[]

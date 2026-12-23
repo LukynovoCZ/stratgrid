@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added Czech, German and European media monitoring with eight publisher feeds and one police feed, source filters, original links and a separate unverified topic index.
+- Added direct checks for delayed data, missing measurements, warning coverage and source failures. The issue list remains reachable from the status indicator.
+
 - Fit map bounds after display rotation while retaining a manually chosen zoom. Avoid overlapping place names, prioritize readings and provide a shortcut to older mapped reports when a time window is empty.
 - Reduced initial transfer by loading dashboard data early, using regional borders and deferring search, charting and other routes. Added versioned offline assets and lightweight status checks.
 - Added quick category switches, map period selection, a source search and a filter for automated feeds needing attention. Kept previously loaded data visible during a failed update.

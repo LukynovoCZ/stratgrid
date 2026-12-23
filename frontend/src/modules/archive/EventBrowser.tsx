@@ -1,4 +1,8 @@
 import './archive.css'
+import { CheckLinks } from '../../components/SourceChecks'
+import { routeLink } from '../../hooks/useRoute'
+import { sourceStatusLink } from '../../services/sourceHealth'
+import { mediaArea } from '../media/MediaRows'
 import { TrafficFreshness } from '../../components/TrafficFreshness'
 import { CategoryVisibility } from '../../components/CategoryVisibility'
 import { AreaSelects, toScope } from './AreaSelects'
@@ -8,7 +12,7 @@ import { memo, useMemo, useState } from 'react'
 import { useUi } from '../../components/context'
 import { useGeographicFilter } from '../../hooks/useGeographicFilter'
 import { EventRows } from '../../components/EventRows'
-import { CountrySelect, CategorySelect, PageHeading, PanelHeading, PeriodSelect, ScopeSelect, SeverityBadge, SeveritySelect } from '../../components/Ui'
+import { CountrySelect, CategorySelect, LinkAction, PageHeading, PanelHeading, PeriodSelect, ScopeSelect, SeverityBadge, SeveritySelect } from '../../components/Ui'
 import { eventInArea, hour, millis, pragueDay, publishedTime, scopeIncludes, severityIncludes, time } from '../../services/data'
 import type { Dataset, EventRecord, Severity } from '../../types/data'
 
@@ -92,13 +96,15 @@ export function EventBrowser({ data, params, mode }: { data: Dataset; params: UR
     setRegion(''); setDistrict(''); setSource(''); setPeriod(0); setLimit(20)
   }
   return <>
-    <PageHeading title={t(mode)} description={mode === 'archive'
+    <PageHeading title={t(mode)} action={mode === 'news'
+      ? <LinkAction href={routeLink('media', { scope: mediaArea(scope) })}>{t('media')}</LinkAction>
+      : mode === 'cyber' ? <CheckLinks links={['nukib']} /> : undefined} description={mode === 'archive'
       ? text('Historie událostí a jejich zdrojových záznamů.', 'Event history and associated sources.')
       : mode === 'cyber' ? text('Veřejná upozornění a doporučení ke kybernetické bezpečnosti.', 'Public cybersecurity advisories and guidance.')
       : text('Veřejné zprávy, institucionální oznámení a měření.', 'Public news, institutional notices and measurements.')} />
     {mode === 'archive' && data.status.metrics.archive_limited && <p className="archive-limited">
       {text('Archiv obsahuje omezený výběr záznamů. Starší události mohou chybět.',
-        'The archive contains a limited selection. Older records may be missing.')}
+        'The archive contains a limited selection. Older records may be missing.')} {' '}<LinkAction href={sourceStatusLink(data, now)}>{t('sourceStatus')}</LinkAction>
     </p>}
     {!hidden.has('transport') && (activeCategory === 'transport' || source === 'srti') && <TrafficFreshness data={data} />}
     <section className="panel filter-panel" aria-label={t('searchEvents')} onChange={() => setLimit(20)}>

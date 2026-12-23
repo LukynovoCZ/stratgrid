@@ -1,6 +1,6 @@
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useUi } from '../../components/context'
-import { Empty, EventTime } from '../../components/Ui'
+import { Empty, EventTime, SourceLink } from '../../components/Ui'
 import { hour, millis, time } from '../../services/data'
 import type { RadiationStation } from '../../types/data'
 import { gammaRate, nanoRate, radiationStatistics, useRadiationHistory } from './radiationData'
@@ -27,7 +27,11 @@ export function RadiationTrend({ station }: { station: RadiationStation }) {
   return <section aria-label={label}>
     <h3>{label}</h3>
     <p>{text(cs, en)} · {text('do měření', 'ending at')} <EventTime value={station.measured_at} /> · nSv/h</p>
-    {failed && <p role="status">{text('Historii se nepodařilo načíst.', 'The history could not be loaded.')} <button type="button" className="text-link" onClick={retry}>{t('retry')}</button></p>}
+    {failed && <p role="status" className="source-checks">
+      {text('Historii se nepodařilo načíst.', 'The history could not be loaded.')}
+      <button type="button" className="text-link" onClick={retry}>{t('retry')}</button>
+      <SourceLink href={station.source_url}>{text('Měření u zdroje', 'Provider readings')}</SourceLink>
+    </p>}
     {!records && !failed && <Empty>{t('loading')}</Empty>}
     {records && readings.length === 1 && <p>{text('Pro toto období je dostupný jeden odečet.', 'One observation is available for this period.')}</p>}
     <div aria-hidden="true">

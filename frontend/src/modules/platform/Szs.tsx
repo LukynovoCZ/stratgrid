@@ -95,14 +95,20 @@ export function Szs({ data }: { data: Dataset }) {
         {register?.last_checked_at && <p>{text('Poslední úspěšná kontrola dokumentu', 'Last successful document check')} · <EventTime value={register.last_checked_at} /></p>}
         {register?.last_attempt_at && !register.available && <p role="status">
           {text('Poslední kontrola se nezdařila', 'The last check failed')} · <EventTime value={register.last_attempt_at} />.
-          {register.url && text(' Odkaz vede na poslední známou verzi PDF.', ' The link points to the last known PDF address.')}
+          {' '}{text('Web ministerstva i PDF mohou být dočasně nedostupné.',
+            'The ministry website and PDF may be temporarily unavailable.')}
         </p>}
         {nextCheck !== null && Number.isFinite(nextCheck) && <p>{nextCheck > now
           ? <>{text('Další kontrola nejdříve', 'Next check no earlier than')} · <EventTime value={new Date(nextCheck).toISOString()} /></>
           : text('Čeká se na další kontrolu při sběru dat.', 'A new check is due at the next collection.')}</p>}
         {register?.change_detected_at && <p>{text('Změna dokumentu zjištěna', 'Document change detected')} · <EventTime value={register.change_detected_at} /></p>}
         {!freshRegister && <p>{text('Aktuálnost seznamu ověř přímo u ministerstva.', 'Check the Ministry site for the latest register.')}</p>}
-        <SourceLink href={ministry}>{text('Seznam na webu Ministerstva vnitra', 'Register on the Ministry website')}</SourceLink>
+        <div className="source-check-links">
+          <SourceLink href={ministry}>{text('Seznam na webu Ministerstva vnitra', 'Register on the Ministry website')}</SourceLink>
+          {!freshRegister && <SourceLink href={register?.url ?? accreditationList}>
+            {text('Poslední známý odkaz na PDF', 'Last known PDF link')}
+          </SourceLink>}
+        </div>
       </div>
     </section>
     <section className="panel prose-panel page-section" aria-label={holdersHeading}>

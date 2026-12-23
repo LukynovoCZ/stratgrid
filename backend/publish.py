@@ -10,7 +10,7 @@ from pydantic import BaseModel, TypeAdapter
 
 from backend.configuration import Settings
 from backend.processors.events import is_active
-from backend.validators.models import Alert, Briefing, Category, Event, PublicSource, RadiationArea, RadiationHistory, RadiationStation, Region, Snapshot, SourceArticle, Statistics, Status
+from backend.validators.models import Alert, Briefing, Category, Event, MediaMention, PublicSource, RadiationArea, RadiationHistory, RadiationStation, Region, Snapshot, SourceArticle, Statistics, Status
 
 
 def json_bytes(data) -> bytes:
@@ -54,7 +54,7 @@ def feeds(snapshot: Snapshot, entries: Iterable[Alert | Event], base_url: str, a
 
 
 API_SCHEMAS = {
-    "events": list[Event], "alerts": list[Alert], "sources": list[PublicSource],
+    "events": list[Event], "media": list[MediaMention], "alerts": list[Alert], "sources": list[PublicSource],
     "statistics": Statistics, "briefing": list[Briefing], "regions": list[Region], "status": Status,
     "articles": list[SourceArticle], "categories": list[Category], "radiation": list[RadiationStation], "dashboard": Snapshot,
     "radiation_daily": list[RadiationArea], "radiation_history": RadiationHistory,

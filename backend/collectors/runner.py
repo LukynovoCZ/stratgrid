@@ -4,6 +4,7 @@ from typing import Callable
 
 from backend.collectors.feeds import parse_gdacs, parse_rss, parse_usgs
 from backend.collectors.http import CollectionError, CollectorClient, Download
+from backend.collectors.media import MediaEdition, parse_media
 from backend.collectors.radiation import STATION_PARSERS, latest_russian_report, paa_window, parse_russian_regions
 from backend.collectors.traffic import parse_srti
 from backend.collectors.weather import latest_cap_url, parse_bulletin, parse_meteoalarm
@@ -28,7 +29,7 @@ class SourceCache(Model):
 
 def collect(
     source: Source, client: CollectorClient, cache: SourceCache, now: datetime, orp: dict, iso_codes: dict, map_dir: Path,
-) -> tuple[list[Observation] | list[RadiationStation] | list[RadiationArea] | None, SourceCache]:
+) -> tuple[list[Observation] | MediaEdition | list[RadiationStation] | list[RadiationArea] | None, SourceCache]:
     if source.endpoint is None:
         raise CollectionError("Source has no data endpoint")
     cache = cache.model_copy(deep=True)
@@ -81,7 +82,15 @@ def collect(
         cache.last_document_day, cache.document_url = day, report_url
         return (None if report.body is None else parse_russian_regions(report.body, source, day, report.url)), cache
     if source_document.body is None:
+        if source.method == "media-rss" and cache.last_document_at is None:
+            raise CollectionError("304 without a cached media edition")
         return None, cache
+    if source.method == "media-rss":
+        edition = parse_media(source_document.body, source, now)
+        if cache.last_document_at and edition.newest < cache.last_document_at:
+            raise CollectionError("Media feed returned an older edition")
+        cache.last_document_at = edition.newest
+        return edition, cache
     if source.method in STATION_PARSERS:
         readings = STATION_PARSERS[source.method](source_document.body, source, now)
         newest = max(station.measured_at for station in readings)

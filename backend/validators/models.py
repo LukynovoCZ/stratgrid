@@ -83,7 +83,7 @@ class Source(Model):
     type: Literal["primary", "secondary", "measurement", "aggregator"]
     homepage: HttpUrl
     endpoint: HttpUrl | None = None
-    method: Literal["cap-directory", "rss", "gdacs-rss", "meteoalarm-atom", "usgs-geojson", "srti-turtle", "bfs-wfs",
+    method: Literal["cap-directory", "media-rss", "rss", "gdacs-rss", "meteoalarm-atom", "usgs-geojson", "srti-turtle", "bfs-wfs",
                     "paa-wfs", "monras-wfs", "stuk-wfs", "roshydromet-daily", "manual"]
     languages: list[SourceLanguage]
     coverage: list[str]
@@ -99,6 +99,7 @@ class Source(Model):
     country: CountryCode | None = None
     allowed_hosts: list[str] = []
     endpoint_checked_at: Utc | None = None
+    content_max_age_hours: int | None = Field(default=None, ge=1, le=720)
 
     @model_validator(mode="after")
     def enabled_requires_endpoint(self) -> "Source":
@@ -122,6 +123,24 @@ class SourceState(Model):
 
 class PublicSource(Source, SourceState):
     pass
+
+
+class MediaTopic(Model):
+    id: Identifier
+    category: Identifier
+    name: Localized
+
+
+class MediaMention(Model):
+    """A topic match with a direct citation, distinct from a confirmed incident."""
+
+    id: Identifier
+    source_id: Identifier
+    url: HttpUrl
+    published_at: Utc
+    topics: list[MediaTopic] = Field(min_length=1, max_length=4)
+    countries: list[CountryCode] = Field(max_length=8)
+    verification_status: Literal["UNVERIFIED"] = "UNVERIFIED"
 
 
 class SourceArticle(Model):
@@ -405,6 +424,7 @@ class Snapshot(Model):
     regions: list[Region]
     categories: list[Category]
     status: Status
+    media: list[MediaMention] = []
     radiation: list[RadiationStation] = []
     radiation_daily: list[RadiationArea] = []
     radiation_history: RadiationHistory = {}
@@ -420,6 +440,8 @@ class Snapshot(Model):
             or len(categories) != len(self.categories)
             or len({alert.alert_id for alert in self.alerts}) != len(self.alerts)
             or len({station.id for station in self.radiation}) != len(self.radiation)
+            or len({item.id for item in self.media}) != len(self.media)
+            or len({item.url for item in self.media}) != len(self.media)
             or len({area.id for area in self.radiation_daily}) != len(self.radiation_daily)
         ):
             raise ValueError("Duplicate public IDs")
@@ -428,6 +450,14 @@ class Snapshot(Model):
             for event in self.events
         ):
             raise ValueError("Unknown category or article publisher")
+        feeds = {s.id: s for s in self.sources if s.method == "media-rss" and s.connector == "enabled"}
+        for item in self.media:
+            if (item.source_id not in feeds or item.url.scheme != "https"
+                    or item.url.host not in feeds[item.source_id].allowed_hosts
+                    or item.url.username or item.url.password or item.url.port != 443
+                    or item.published_at > self.status.generated_at
+                    or any(topic.category not in categories for topic in item.topics)):
+                raise ValueError("Invalid media reference, publication time or topic")
         if any(record.source_id not in sources for record in [*self.radiation, *self.radiation_daily]):
             raise ValueError("Unknown radiation publisher")
         observations = {station.id: station.measured_at for station in self.radiation}

@@ -10,6 +10,8 @@ Monitor. Understand. Anticipate.
 
 STRATGRID is an independent, registration-free OSINT and situational awareness platform. The first release focuses on Czechia and includes Slovak, European, and global views. Its dashboard, archive, interactive map, and briefings show individual evidence, provenance, and collection freshness. For instructions in an emergency, consult the competent public authorities.
 
+The media monitor at `#/media` filters by Czechia, Germany or Europe, publication time, topic and publisher. Each result links to the original report. The source directory at `#/sources?filter=issues` identifies stale and unavailable feeds. [Sources and licences](SOURCES.md) · [Interpretation and limits](METHODOLOGY.md)
+
 ## Quick start
 
 Use Node.js 24 LTS and Python 3.12. GitHub Actions uses Linux. The collector uses POSIX file locking and runs on Linux, macOS, and Windows through WSL.

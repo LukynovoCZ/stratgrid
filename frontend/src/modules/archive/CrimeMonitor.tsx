@@ -1,3 +1,4 @@
+import { MediaPreview } from '../media/MediaRows'
 import { Newspaper, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { useUi } from '../../components/context'
@@ -64,6 +65,7 @@ export function CrimeMonitor({ data, params }: { data: Dataset; params: URLSearc
       <p className="crime-note">{text('Počet zpráv odráží výběr a pokrytí sledovaných zdrojů.',
         'Report counts reflect the selection and coverage of the sources monitored.')}</p>
     </section>
+    <MediaPreview data={data} scope={area} crime type={type} origin={origin} period={period} />
     <section className="panel prose-panel page-section">
       <PanelHeading title={text('Zdroje pro monitoring', 'Monitoring sources')} icon={<Newspaper size={18} />} />
       <div className="crime-sources">

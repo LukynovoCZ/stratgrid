@@ -1,6 +1,7 @@
 import L, { type LatLngBoundsExpression, type Map as LeafletMap } from 'leaflet'
 import { Crosshair, Layers, Minus, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { CheckLinks } from '../../components/SourceChecks'
 import { useUi } from '../../components/context'
 import { Empty, EventTime, PanelHeading, SourceLink } from '../../components/Ui'
 import { countryName, httpsLink, millis, time } from '../../services/data'
@@ -375,11 +376,19 @@ export function RadiationMap({ stations, daily, sources, failed, dailyFailed, re
       'Numbers show the latest observations or local medians. Select a marker for its statistic and measurement time.',
     ) : text('Odchylka je rozdíl proti pozadí stejné stanice. Pomlčka označuje chybějící pozadí. Malé značky otevři pro detail.',
       'Departure compares the reading with the same station’s background. A dash means background is unavailable. Select small markers for details.')}</p>
-    {(failed || dailyFailed) && <p className="rad-map-caption" role="status">{text('Některá měření se nepodařilo aktualizovat.',
-      'Some readings could not be refreshed.')} <button type="button" className="text-link" onClick={retry}>{t('retry')}</button></p>}
+    {(failed || dailyFailed) && <p className="rad-map-caption source-checks" role="status">
+      {text('Některá měření se nepodařilo aktualizovat.', 'Some readings could not be refreshed.')}
+      <button type="button" className="text-link" onClick={retry}>{t('retry')}</button>
+      {sources.filter(source => source.connector === 'enabled' && source.monitoring_topics?.includes('radiation') &&
+        (source.method === 'roshydromet-daily' ? dailyFailed : failed)).map(source =>
+        <SourceLink key={source.id} href={source.homepage}>{source.short_name}</SourceLink>)}
+    </p>}
     {!stations && !failed && <p className="rad-map-caption" role="status">{t('loading')}</p>}
-    <p className="rad-map-caption"><SourceLink href="https://remap.jrc.ec.europa.eu/">
+    <p className="rad-map-caption source-checks"><SourceLink href="https://remap.jrc.ec.europa.eu/">
       {text('Další evropské sítě · EURDEP', 'More European networks · EURDEP')}
-    </SourceLink></p>
+    </SourceLink>
+      {text('Při výpadku EURDEP', 'If EURDEP is unavailable')}
+      <CheckLinks links={['monras', 'paa']} />
+    </p>
   </section>
 }

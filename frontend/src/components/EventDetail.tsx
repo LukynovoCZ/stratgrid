@@ -2,11 +2,15 @@ import { TrafficFreshness } from './TrafficFreshness'
 import { useUi } from './context'
 import { Modal } from './Dialog'
 import { CategoryIcon, EventTime, eventKind, SeverityBadge, SourceLink, VerificationBadge } from './Ui'
+import { sourcesToCheck } from '../services/sourceHealth'
 import { countryName } from '../services/data'
 import type { Dataset, EventRecord } from '../types/data'
 
 export function EventDetail({ event, data, onClose }: { event: EventRecord; data: Dataset; onClose: () => void }) {
-  const { locale, t, text } = useUi()
+  const { locale, t, text, now } = useUi()
+  const hasUncertainEvidence = !['OFFICIAL', 'CORROBORATED'].includes(event.verification_status)
+  const affected = sourcesToCheck(data, now).filter(source =>
+    source.id !== 'srti' && event.sources.some(item => item.source_id === source.id))
   const category = data.categories.find(category => category.id === event.category)
   const area = data.regions.find(region => region.id === event.region)
   const district = data.regions.flatMap(region => region.districts).find(district => district.id === event.district)
@@ -24,6 +28,15 @@ export function EventDetail({ event, data, onClose }: { event: EventRecord; data
     <div className="detail-tags"><VerificationBadge value={event.verification_status} /><SeverityBadge severity={event.severity} /></div>
     {event.sources.some(source => source.source_id === 'srti') && <TrafficFreshness data={data} />}
     <p>{event.summary}</p>
+    {(hasUncertainEvidence || affected.length > 0) && <div className="source-checks source-check-detail">
+      {affected.length > 0 && <span className="source-issue-caption">
+        {text('Aktualizace zdroje není potvrzena', 'Source refresh unconfirmed')} · {affected.map(source => source.short_name).join(', ')}
+      </span>}
+      {event.sources.slice(0, 2).map(article =>
+        <SourceLink key={article.article_id} href={article.url}>
+          {text('Ověřit u zdroje', 'Check original')} · {data.sources.find(item => item.id === article.source_id)?.short_name ?? article.title}
+        </SourceLink>)}
+    </div>}
     <dl className="detail-grid">
       <div><dt>{t('published')}</dt><dd><EventTime value={event.published_at} /></dd></div>
       <div><dt>{t('occurred')}</dt><dd><EventTime value={event.occurred_at} /></dd></div>

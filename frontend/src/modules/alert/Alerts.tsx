@@ -1,6 +1,7 @@
 import { BellRing, ExternalLink, Rss } from 'lucide-react'
 import { useState } from 'react'
 import { useUi } from '../../components/context'
+import { WarningLinks } from '../../components/SourceChecks'
 import { CategoryVisibility } from '../../components/CategoryVisibility'
 import { useGeographicFilter } from '../../hooks/useGeographicFilter'
 import { CountrySelect, CategoryIcon, Empty, EventTime, PageHeading, PanelHeading, ScopeSelect, SeverityBadge, SeveritySelect } from '../../components/Ui'
@@ -34,10 +35,26 @@ export function Alerts({ data, params }: { data: Dataset; params: URLSearchParam
   return <>
     <PageHeading title={t('alerts')} description={t('officialService')}
       action={<a className="button" href={asset('alerts.xml')}><Rss size={16} />{t('exportRss')}</a>} />
-    {!hasFresh && <div className="notice" role="status"><BellRing size={17} />{text(
-      'V této oblasti nemáme čerstvé potvrzení pokrytí výstrah. Zkontrolujte oficiální zdroj.',
-      'This area has no freshly checked warning coverage. Consult the official issuing service.',
-    )}</div>}
+    {!hasFresh && <div className="notice source-notice" role="status">
+      <BellRing size={17} aria-hidden="true" />
+      <div>
+        {weatherConnectors.length
+          ? text('Výstrahy pro tuto oblast mohou být neaktuální. Ověř je přímo u zdroje.',
+            'Warnings for this area may be outdated. Check the original sources.')
+          : text('Pro tuto oblast nemáme automatické výstrahy. Ověř situaci u zdroje.',
+            'This area has no automated warning feed. Check the original sources.')}
+        <WarningLinks area={area.country || area.scope} />
+      </div>
+    </div>}
+    {hasFresh && ['EU', 'WORLD'].includes(area.scope) && !area.country &&
+      <div className="notice source-notice" role="status">
+        <BellRing size={17} aria-hidden="true" />
+        <div>
+          {text('Výstrahy pokrývají jen vybrané země. Další oblasti ověř u zdroje.',
+            'Automated warnings cover selected countries only. Check other areas at the source.')}
+          <WarningLinks area={area.scope} />
+        </div>
+      </div>}
     {hiddenWeather && weatherConnectors.length > 0 && <div className="notice" role="status">
       <BellRing size={17} aria-hidden="true" />{text('Meteorologické výstrahy jsou skryté.', 'Weather warnings are hidden.')}
       <button type="button" className="text-link" onClick={() => update({

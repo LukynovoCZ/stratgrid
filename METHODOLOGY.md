@@ -51,6 +51,16 @@ The dashboard highlights a coverage surge when at least three different publishe
 
 Briefings are assembled from event and source IDs with deterministic rules. The daily window starts at Prague midnight. The weekly briefing compares rolling seven-day windows. Trend charts count source publication times. Daily coverage entries show the latest recorded enabled and healthy connector counts alongside the applicable methodology version. Compare volumes with coverage and the collection-start timestamp. Historical values can be sparse after initial deployment or during outages. [Static API](docs/API.md)
 
+## Media leads
+
+The [topic rules](config/media.yaml) match normalized Czech, German and English headlines. Up to four labels describe each match. The publisher, timestamp and link let readers check the context. The monitor drops recognized drills, appeals and excluded credits. A keyword can match commentary or historical reporting. A feed with no matches does not establish that an area is safe.
+
+Czech and German views include their local publishers and explicit mentions in other feeds. The mention filter checks selected place names and country references, including some regions. The Europe view combines the monitored feeds. Neither publisher location nor a place mentioned in a title establishes the site of an incident. The monitor never creates coordinates or severity estimates.
+
+Every match stays `UNVERIFIED`, including matches in agency headlines. Editorial review is a separate step. The index contributes no incidents, alerts, briefing claims, surge signals or independent confirmations. Identical links and shared Saxon programme IDs collapse to one entry. Different links may still discuss one incident. Reviewed links leave the index.
+
+The collector inspects up to 300 feed entries and retains up to 60 matches per source for 30 days. A correction can remove a match when its link or shared ID reappears. A failed request or an unchanged response preserves previous matches within those limits. Freshness uses the time of the last successful read and the newest valid dated link, including links without a topic match. Each has a separate threshold. On a stale feed, use the direct link to check for later developments.
+
 ## Retention and coverage changes
 
 Methodology 1.1 replaces simple newest-first truncation. Each source contributes up to 60 observations per batch. Warning withdrawals and latest open warnings take priority over ordinary feed items. A partially retained warning feed stays marked stale until a complete refresh. A response indicating unchanged content preserves the previous completeness flag.

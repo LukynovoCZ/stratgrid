@@ -11,13 +11,14 @@ from pydantic import TypeAdapter
 
 from backend.collectors.accreditation import AccreditationCheck, refresh_accreditation
 from backend.collectors.http import CollectionError, CollectorClient
+from backend.collectors.media import MediaEdition
 from backend.collectors.radiation import STATION_PARSERS, StationHistory, remember_radiation
 from backend.collectors.runner import SourceCache, collect, is_warning_source
 from backend.configuration import ROOT, load_configuration
 from backend.intelligence.briefings import PRAGUE, build_briefings, statistics
 from backend.processors.events import StoredObservation, assemble_events
 from backend.processors.retention import active_or_recent, retain_events, retain_observations, retain_source
-from backend.validators.models import CoveragePoint, Event, Model, Observation, PublicSource, RadiationArea, RadiationStation, Region, Snapshot, Source, SourceMetrics, SourceState, Status, Utc
+from backend.validators.models import CoveragePoint, Event, MediaMention, Model, Observation, PublicSource, RadiationArea, RadiationStation, Region, Snapshot, Source, SourceMetrics, SourceState, Status, Utc
 
 LOGGER = logging.getLogger(__name__)
 SOURCE_ERRORS = (CollectionError, ValueError, LookupError, TypeError, OverflowError, httpx.InvalidURL)
@@ -34,6 +35,7 @@ class State(Model):
     last_attempt_at: Utc | None = None
     coverage: dict[str, CoveragePoint] = {}
     accreditation: AccreditationCheck = AccreditationCheck()
+    media: dict[str, list[MediaMention]] = {}
     radiation: dict[str, StationHistory] = {}
     radiation_daily: dict[str, list[RadiationArea]] = {}
 
@@ -155,6 +157,18 @@ def produce(
                         for key in new_cache.article_ids:
                             if key in state.records:
                                 state.records[key].last_seen = received_at
+                    elif isinstance(records, MediaEdition):
+                        # A successful edition replaces only links it revisits. Older editions
+                        # of a single story must not undo newer matches.
+                        prior = {item.id: item for item in state.media.get(source.id, [])
+                                 if item.id not in records.seen or item.published_at > records.seen[item.id]}
+                        for item in records.matches:
+                            prior.setdefault(item.id, item)
+                        state.media[source.id] = sorted(
+                            prior.values(), key=lambda item: (item.published_at, item.id), reverse=True,
+                        )[:settings.max_source_items]
+                        state_info.data_updated_at = new_cache.last_document_at
+                        state_info.item_count = len(records.matches)
                     elif source.method in STATION_PARSERS:
                         readings = cast(list[RadiationStation], records)
                         remember_radiation(state.radiation, readings, received_at)
@@ -206,6 +220,11 @@ def produce(
             if source.connector == "enabled" and state_info.last_success_at and (
                 now - state_info.last_success_at > timedelta(minutes=max(
                     settings.stale_after_minutes, 2 * (source.update_target_minutes or 0)))
+            ):
+                state_info.availability = "stale"
+            if source.method == "media-rss" and state_info.availability == "healthy" and (
+                state_info.data_updated_at is None or
+                now - state_info.data_updated_at > timedelta(hours=source.content_max_age_hours or 72)
             ):
                 state_info.availability = "stale"
             if source.method == "srti-turtle" and state_info.availability == "healthy" and (
@@ -263,11 +282,24 @@ def produce(
                                             enabled=status.active_connectors, healthy=status.healthy_connectors,
                                             methodology_version=settings.methodology_version)
     state.coverage = {day: point for day, point in sorted(state.coverage.items()) if point.last_attempt_at >= threshold}
+    # Apply retention even on 304 and failure. Do not mix topic matches with incident statistics.
+    enabled_media = {source.id for source in sources if source.method == "media-rss" and source.connector == "enabled"}
+    state.media = {
+        source_id: [item for item in items if now - timedelta(days=30) <= item.published_at <= now
+                    and str(item.url) not in reviewed_urls][:settings.max_source_items]
+        for source_id, items in state.media.items() if source_id in enabled_media
+    }
+    # Prefer a reachable station when several outlets carry the same programme ID.
+    healthy = {source.id for source in public_sources if source.availability == "healthy"}
+    syndicated = {item.id: item for source_id in sorted(state.media, key=lambda key: (key in healthy, key))
+                  for item in reversed(state.media[source_id])}
+    by_url = {item.url: item for item in syndicated.values()}
     stations = [history for _, history in sorted(state.radiation.items()) if history.latest.source_id in source_ids]
     return Snapshot(
         events=events, alerts=alerts, sources=public_sources, status=status, categories=categories, regions=regions,
         statistics=statistics(events, alerts, now, state.collection_started_at, europe, list(state.coverage.values())),
         briefing=build_briefings(events, alerts, status, europe),
+        media=sorted(by_url.values(), key=lambda item: (item.published_at, item.id), reverse=True),
         radiation=[history.latest for history in stations],
         radiation_daily=[area for id_, areas in sorted(state.radiation_daily.items()) if id_ in source_ids for area in areas],
         radiation_history={history.latest.id: series for history in stations if (series := history.series())},

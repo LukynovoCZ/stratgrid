@@ -5,6 +5,7 @@ GitHub Pages serves static JSON snapshots. Every path is relative to the site ro
 | Resource | Shape and meaning |
 | --- | --- |
 | api/v1/events.json | Array of normalized event records, most recent publication first |
+| api/v1/media.json | Array of dated, unverified topic matches and links, newest first. Identical to the dashboard's optional `media` array. |
 | api/v1/alerts.json | Array of official warning records, with issuer, publication and validity metadata |
 | api/v1/sources.json | Array of registered source descriptors and latest collection health. For SRTI, data_updated_at records the most recent known source record version. |
 | api/v1/statistics.json | Counts and prior comparisons for 24 h, 7, 30 and 90 days, daily buckets and source coverage history |
@@ -22,6 +23,8 @@ GitHub Pages serves static JSON snapshots. Every path is relative to the site ro
 | alerts.xml | Warnings active when the snapshot was generated |
 
 The schema version is 1.0. Entity timestamps are ISO 8601 UTC. Null indicates an unknown value. Point geometry is GeoJSON WGS84 in longitude/latitude order. Czech warning boundaries reference stable region and district identifiers. Keys preserve their identity over routine refreshes. An event carries provenance, verification, independence, relevance, status, severity, and revision fields. A briefing's citations resolve to articles from its referenced events.
+
+Each media item has `id`, `source_id`, HTTPS `url`, UTC `published_at`, `verification_status` fixed to `UNVERIFIED`, `topics` (ID, category ID, Czech and English name) and `countries` (ISO alpha-2 references found in the title). An empty list means no country was recognized. Items have no incident location or severity. Use `sources.json` for attribution and rights. In a `media-rss` source, `data_updated_at` is the latest dated link seen, `item_count` counts matches in the last parsed edition, and `content_max_age_hours` sets its age limit. The retained index may include matches from several editions. It is bounded to 30 days and 60 matches per feed before cross-feed deduplication. The development snapshot begins with an empty index until the first network collection.
 
 Use `status.json` to check `generated_at` before downloading the dashboard. The dashboard embeds the same generation under `status.generated_at`. Allow for short-lived mismatches during publication and keep the last validated snapshot. Only `last_successful_update` represents a successful source read. Check the relevant individual sources for scope and freshness.
 
